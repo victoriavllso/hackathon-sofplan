@@ -316,6 +316,33 @@ def classificar(convenio: ConvenioRisco, data_referencia: date) -> Avaliacao:
     return _montar(contexto, "R6", Cor.VERDE, "Nenhuma regra de risco foi acionada.", ())
 
 
+def avaliacao_indisponivel(nr_convenio: str, data_referencia: date) -> Avaliacao:
+    """Reserva para quando a avaliação de um convênio falhou de forma inesperada.
+
+    Permite isolar o erro: o convênio aparece como INDETERMINADO, sem valores, e os
+    demais seguem normalmente. Nunca vira VERDE.
+    """
+    exigir_data("data_referencia", data_referencia)
+    return Avaliacao(
+        nr_convenio=nr_convenio,
+        data_referencia=data_referencia,
+        regra_versao=REGRA_VERSAO,
+        cor=Cor.INDETERMINADO,
+        regra="ND",
+        motivo="Não foi possível avaliar este convênio. Confira os dados de origem.",
+        dias_para_vencer=None,
+        pct_liberado=None,
+        pct_tempo=None,
+        dias_sem_liberacao=None,
+        valor_global=None,
+        valor_liberado=None,
+        saldo_a_liberar=None,
+        valor_sob_risco=None,
+        limite_prestacao_estimado=None,
+        ressalvas=("avaliação indisponível",),
+    )
+
+
 def em_escopo(convenio: ConvenioRisco, data_referencia: date) -> bool:
     """Convênios que entram na tela (banco-final.md).
 

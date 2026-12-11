@@ -14,7 +14,7 @@ from decimal import Decimal
 from typing import Final
 
 from monitor.compartilhado.formatos_br import parse_data_br, parse_decimal_br
-from monitor.compartilhado.texto import normalizar_texto
+from monitor.compartilhado.texto import normalizar_texto, sanitizar_texto_livre
 
 from .modelos import ConvenioExtraido, OrdemExtraida
 
@@ -26,11 +26,7 @@ _MAX_CODIGO: Final = 60
 _IDENTIFICADOR: Final = re.compile(r"[0-9A-Za-z./\-]{1,30}")
 _CONTROLE: Final = re.compile(r"[\x00-\x1f\x7f]")
 _SUBLINHADOS: Final = re.compile(r"_{5,}")
-_CPF: Final = re.compile(r"(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)")
-_CPF_MASCARADO: Final = re.compile(r"\*{3}\.?\d{3}\.?\d{3}-?\*{2}")
 _NAO_DIGITO: Final = re.compile(r"\D")
-
-SUBSTITUTO_CPF: Final = "[removido]"
 
 
 class LinhaInvalida(Exception):
@@ -61,11 +57,7 @@ def sanitizar_objeto(texto: str) -> str:
     Nomes de pessoas no meio do texto não são detectáveis por regra: o objeto dos
     convênios exibidos precisa de revisão humana (ver `banco-final.md`).
     """
-    sem_controle = _CONTROLE.sub(" ", texto)
-    cortado = _SUBLINHADOS.split(sem_controle, maxsplit=1)[0]
-    sem_cpf = _CPF_MASCARADO.sub(SUBSTITUTO_CPF, cortado)
-    sem_cpf = _CPF.sub(SUBSTITUTO_CPF, sem_cpf)
-    return " ".join(sem_cpf.split())[:MAX_OBJETO]
+    return sanitizar_texto_livre(texto, MAX_OBJETO)
 
 
 def eh_pessoa_fisica(tipo_convenente: str, codigo_convenente: str) -> bool:

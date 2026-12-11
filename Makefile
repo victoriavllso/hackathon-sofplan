@@ -35,7 +35,7 @@ UV_RUN := $(UV) run --python $(PYVER)
 ajuda:
 	@echo Alvos disponiveis:
 	@echo   make teste     roda os testes do backend (pytest)
-	@echo   make backend   sobe a API em http://$(HOST):$(PORTA_BACKEND) (docs em /docs)
+	@echo   make backend   sobe a API em http://$(HOST):$(PORTA_BACKEND) (docs em /api/docs)
 	@echo   make frontend  sobe o frontend com Vite (instala as dependencias se faltarem)
 	@echo   make app       sobe backend e frontend ao mesmo tempo
 
