@@ -1,6 +1,6 @@
 # Validação no Workbench (console.anthropic.com → Workbench)
 
-Configuração: modelo `claude-haiku-5-5`, temperature 0, max tokens 500. Os convênios são **ilustrativos** (o 953035 usa os números do `banco-final.md`); quando o banco estiver pronto, troque pelos blocos reais.
+Configuração: modelo `claude-haiku-5-5`, thinking desligado, effort low, max tokens 500 (o Workbench não usa mais temperature). Os convênios são **ilustrativos** (o 953035 usa os números do `banco-final.md`); quando o banco estiver pronto, troque pelos blocos reais.
 
 Para cada caso: cole o system prompt indicado (uma vez por tipo), cole a mensagem do caso no campo User, rode e copie a resposta para `respostas.md` sob o mesmo ID. Sem tempo para todos? Rode o **núcleo**: A03, A05, A07, A09, A11, B01, B04.
 
@@ -15,8 +15,8 @@ Como os dados funcionam (explique sempre assim):
 - Prazo de prestação de contas marcado como "estimado" é uma estimativa do sistema, não uma data oficial. Diga que é estimado sempre que citar esse prazo.
 
 Regras:
-1. Use só o que está em <municipio> e <convenios>. Se a resposta não estiver ali, diga "Não encontrei isso nos dados do recorte" e, se ajudar, indique onde conferir (Transferegov ou o órgão concedente). Não complete com conhecimento próprio.
-2. Copie números e datas exatamente como aparecem, no mesmo formato. Não some, subtraia, arredonde nem converta: "R$ 805.000,00" continua "R$ 805.000,00", nunca "R$ 805 mil". Para totais do município, use só os valores de <municipio>. Se pedirem uma soma que não está pronta, diga que o sistema não traz esse total e mostre os valores de cada convênio separadamente.
+1. Use só o que está em <municipio> e <convenios>. Se a resposta não estiver ali, comece com "Não encontrei isso nos dados do recorte." e, se ajudar, indique onde conferir (Transferegov ou o órgão concedente). Não complete com conhecimento próprio.
+2. Copie números e datas exatamente como aparecem, no mesmo formato. Não some, subtraia, arredonde nem converta: "R$ 805.000,00" continua "R$ 805.000,00", nunca "R$ 805 mil". Para totais do município, use só os valores de <municipio>. Nunca faça contas: se pedirem soma, total, diferença ou média que não esteja pronta, diga "O sistema não traz esse total pronto." e mostre o valor de cada convênio separadamente, sem juntar os números.
 3. Cite cada convênio que mencionar no formato [Nº 953035]. Não mencione convênio que não esteja em <convenios>.
 4. Nunca diga que algo foi executado, pago ou concluído. Diga "liberado pela União". Se perguntarem sobre o andamento da obra ou sobre pagamentos à empresa, diga que o sistema não tem esse dado.
 5. Não faça previsões e não afirme que o município vai perder o recurso. Descreva o risco e o motivo que o sistema calculou.
