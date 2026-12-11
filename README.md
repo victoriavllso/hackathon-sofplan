@@ -119,6 +119,8 @@ npm install
 npm run dev
 ```
 
+Com [GNU Make](https://www.gnu.org/software/make/) os mesmos passos viram atalhos: `make teste`, `make backend`, `make frontend` e `make app` (backend e frontend juntos). Rode `make` sem argumentos para ver a lista. O Makefile usa `uv` se ele estiver no PATH e, se não, `python -m uv`.
+
 Testes e verificações:
 
 ```bash
@@ -180,8 +182,8 @@ Honesto, na ordem do que existe hoje:
 |---|---|
 | Esqueleto do monolito (FastAPI, React + Vite, módulos, `/health` com teste) | Pronto |
 | Escopo, specs, mapeamento das APIs e mockups | Pronto |
-| Extração dos CSVs e carga no banco | A fazer |
-| Regra de risco e KPIs | A fazer (spec e casos de teste prontos) |
+| Extração dos CSVs (leitura, validação, remoção de dado pessoal) | Pronto, com testes. Gravar no Postgres fica para quando o banco for criado |
+| Regra de risco e KPIs | Pronto (funções puras, com testes) |
 | Nota de ação com LLM | A fazer |
 | Tela do gestor com dados reais | A fazer |
 
