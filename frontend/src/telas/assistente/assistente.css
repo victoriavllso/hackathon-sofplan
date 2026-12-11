@@ -1,229 +1,221 @@
-.assistente-botao {
+/* Botão flutuante que abre a MaIA. */
+.maia-botao {
   position: fixed;
-  right: clamp(1rem, 3vw, 2rem);
-  bottom: 5rem;
+  right: var(--e-6);
+  bottom: var(--e-6);
   z-index: 30;
   display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--e-3);
+  min-height: 56px;
+  padding: 0 var(--e-5) 0 var(--e-2);
   border: 0;
   border-radius: 999px;
-  padding: 1rem 1.6rem;
-  background: var(--tinta);
+  background: var(--cor-escura);
   color: #fff;
-  font-size: 1.15rem;
-  font-weight: 700;
-  box-shadow: var(--sombra);
+  box-shadow: 0 12px 32px rgb(24 26 39 / 0.3);
+  font-weight: var(--peso-forte);
+  font-size: 0.9375rem;
+  transition: background-color var(--transicao);
 }
 
-.assistente-botao svg {
-  color: var(--verde-selo);
+.maia-botao:hover {
+  background: var(--cor-escura-2);
 }
 
-.assistente {
-  position: fixed;
-  right: clamp(0.5rem, 3vw, 2rem);
-  bottom: 4.5rem;
-  z-index: 40;
+.maia-botao__icone {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--cor-destaque);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ------------------------------------------------------------- gaveta */
+.maia__topo {
+  align-items: flex-start;
+  padding-block: var(--e-5);
+}
+
+.maia__titulo {
+  font-weight: var(--peso-forte);
+  font-size: var(--tam-20);
+}
+
+.maia__sub {
+  margin-top: var(--e-1);
+  font-size: var(--tam-13);
+  color: var(--cor-texto-apoio);
+}
+
+.maia__conversa {
+  padding: var(--e-5) var(--e-6);
   display: flex;
   flex-direction: column;
-  width: min(26rem, calc(100vw - 1rem));
-  height: min(40rem, calc(100vh - 6rem));
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: var(--sombra);
-  overflow: hidden;
+  gap: var(--e-5);
 }
 
-.assistente__topo {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 0.75rem;
-  align-items: start;
-  background: var(--tinta);
-  color: #fff;
-  padding: 1rem 1.1rem;
-}
-
-.assistente__topo > svg {
-  color: var(--verde-selo);
-  margin-top: 0.2rem;
-}
-
-.assistente__topo h2 {
-  font-size: 1.2rem;
-  font-weight: 800;
-}
-
-.assistente__topo p {
-  font-size: 0.9rem;
-  color: #c4d1ca;
-}
-
-.assistente__conversa {
-  flex: 1;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  padding: 1rem;
-}
-
-.assistente__vazio {
-  color: var(--texto-suave);
-}
-
-.assistente__vazio ul {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0.75rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.assistente__vazio .chip {
-  font-size: 0.95rem;
-  color: var(--texto);
-}
-
-.balao {
-  max-width: 100%;
-  border-radius: var(--raio);
-  padding: 0.85rem 1rem;
+.maia__vazio {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--cor-texto-apoio);
 }
 
 .balao--usuario {
-  align-self: flex-end;
-  max-width: 90%;
-  background: var(--tinta);
+  margin-left: var(--e-8);
+  padding: 14px var(--e-4);
+  background: var(--cor-escura);
   color: #fff;
-}
-
-.balao--assistente {
-  display: grid;
-  gap: 0.75rem;
-  border: 1px solid var(--borda);
-}
-
-.balao--erro {
-  background: var(--vermelho-fundo);
-  color: var(--vermelho);
-}
-
-.balao__texto {
+  border-radius: var(--raio);
+  font-size: 0.9375rem;
+  line-height: 1.5;
   white-space: pre-line;
 }
 
-.balao__fonte {
-  font-size: 0.8rem;
-  color: var(--texto-suave);
+.resposta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+  font-size: 0.9375rem;
+  line-height: 1.6;
 }
 
-.cartao-citado {
-  display: grid;
-  gap: 0.3rem;
+.resposta__texto {
+  white-space: pre-line;
+}
+
+.resposta__fonte {
+  font-size: var(--tam-12);
+  color: var(--cor-texto-apoio);
+}
+
+.maia__pensando {
+  font-size: var(--tam-14);
+  color: var(--cor-texto-apoio);
+}
+
+/* Convênio citado: abre o detalhe. */
+.citado {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
   width: 100%;
+  padding: var(--e-4);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-base);
   text-align: left;
-  border: 1px solid var(--borda);
-  border-left: 4px solid var(--cinza-selo);
-  border-radius: var(--raio-pequeno);
-  background: #fff;
-  padding: 0.75rem 0.9rem;
+  color: var(--cor-texto);
+  transition: border-color var(--transicao);
 }
 
-.cartao-citado:hover {
-  background: var(--fundo-suave);
+.citado:hover {
+  border-color: var(--cor-borda-campo);
 }
 
-.cartao-citado--vermelho {
-  border-left-color: var(--vermelho);
-}
-
-.cartao-citado--amarelo {
-  border-left-color: var(--amarelo-selo);
-}
-
-.cartao-citado--verde {
-  border-left-color: var(--verde-selo);
-}
-
-.cartao-citado__topo {
+.citado__topo {
   display: flex;
   justify-content: space-between;
+  gap: var(--e-3);
   align-items: flex-start;
-  gap: 0.5rem;
 }
 
-.cartao-citado__titulo {
-  font-weight: 700;
+.citado__titulo {
+  display: block;
+  font-weight: var(--peso-forte);
+  font-size: var(--tam-14);
+  line-height: 1.4;
 }
 
-.cartao-citado__meta {
-  font-size: 0.85rem;
-  color: var(--texto-suave);
+.citado__meta {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--tam-13);
+  color: var(--cor-texto-apoio);
 }
 
-.cartao-citado__grade {
+.citado__grade {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin-top: 0.25rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--e-3);
+  font-size: var(--tam-14);
 }
 
-.cartao-citado__grade > span {
-  display: grid;
+.citado__rotulo {
+  display: block;
+  font-size: var(--tam-12);
+  color: var(--cor-texto-apoio);
 }
 
-.cartao-citado__rotulo {
-  font-size: 0.8rem;
-  color: var(--texto-suave);
+.citado__abrir {
+  font-size: var(--tam-13);
+  font-weight: var(--peso-forte);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.assistente__formulario {
+.citado:hover .citado__abrir {
+  color: var(--cor-destaque);
+}
+
+.maia__sugestoes {
   display: flex;
-  gap: 0.6rem;
-  padding: 0.85rem;
-  border-top: 1px solid var(--borda);
+  flex-direction: column;
+  gap: var(--e-2);
 }
 
-.balao--digitando {
-  align-self: flex-start;
+.maia__sugestao {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-base);
+  text-align: left;
+  font-size: var(--tam-14);
+  color: var(--cor-texto);
+  transition: border-color var(--transicao);
 }
 
-.pontinhos {
-  display: inline-flex;
-  gap: 0.3rem;
+.maia__sugestao:hover {
+  border-color: var(--cor-borda-campo);
 }
 
-.pontinhos span {
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background: var(--texto-suave);
-  animation: pulo 1s infinite ease-in-out;
+.maia__formulario {
+  display: flex;
+  gap: var(--e-2);
+  padding: var(--e-4) var(--e-6) var(--e-5);
+  border-top: 1px solid var(--cor-borda);
 }
 
-.pontinhos span:nth-child(2) {
-  animation-delay: 0.15s;
+.maia__formulario .campo__entrada {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  font-size: 0.9375rem;
 }
 
-.pontinhos span:nth-child(3) {
-  animation-delay: 0.3s;
+.maia__formulario .botao {
+  min-height: 52px;
 }
 
-@keyframes pulo {
-  0%,
-  80%,
-  100% {
-    opacity: 0.3;
+@media (max-width: 720px) {
+  .maia-botao {
+    right: var(--e-4);
+    bottom: var(--e-4);
   }
-  40% {
-    opacity: 1;
-  }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .pontinhos span {
-    animation: none;
+  .maia__conversa,
+  .maia__formulario {
+    padding-inline: var(--e-4);
+  }
+
+  .balao--usuario {
+    margin-left: var(--e-6);
+  }
+
+  .citado__grade {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

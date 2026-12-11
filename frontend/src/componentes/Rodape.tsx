@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { IconeEscudo } from './Icones'
 import { DialogoPrivacidade } from './Privacidade'
 
 interface Props {
@@ -11,11 +10,8 @@ export function Rodape({ fonte }: Props) {
   return (
     <footer className="rodape">
       <span>{fonte ?? 'Fonte: dados abertos de transferências federais.'}</span>
-      <span className="rodape__lgpd">
-        <IconeEscudo />
-        <strong>Em conformidade com a LGPD:</strong> sem dados pessoais exibidos
-      </span>
-      <button type="button" className="botao-link botao-link--claro" onClick={() => setPrivacidade(true)}>
+      <span>Nenhum dado pessoal é exibido (LGPD).</span>
+      <button type="button" className="botao-link" onClick={() => setPrivacidade(true)}>
         Política de privacidade
       </button>
       <DialogoPrivacidade aberto={privacidade} aoFechar={() => setPrivacidade(false)} />

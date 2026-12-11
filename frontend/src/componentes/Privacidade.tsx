@@ -37,7 +37,7 @@ export function DialogoPrivacidade({ aberto, aoFechar }: Props) {
           Cada resposta é registrada para auditoria.
         </li>
       </ul>
-      <button type="button" className="botao botao--primario" onClick={aoFechar}>
+      <button type="button" className="botao botao--secundario" onClick={aoFechar}>
         Entendi
       </button>
     </dialog>

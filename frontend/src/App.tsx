@@ -7,6 +7,9 @@ import { TelaPainel } from './telas/painel/TelaPainel'
 export default function App() {
   const [sessao, setSessao] = useState<TokenSaida | null>(lerSessao)
   const [aviso, setAviso] = useState<string | null>(null)
+  useEffect(() => {
+    document.title = sessao ? 'Painel de convênios · Monitor de Repasses' : 'Entrar · Monitor de Repasses'
+  }, [sessao])
 
   useEffect(() => {
     definirAoExpirar(() => {
@@ -28,6 +31,12 @@ export default function App() {
     return () => window.clearTimeout(id)
   }, [sessao])
 
+  function sair() {
+    limparSessao()
+    setAviso(null)
+    setSessao(null)
+  }
+
   if (!sessao) {
     return (
       <TelaLogin
@@ -40,14 +49,5 @@ export default function App() {
     )
   }
 
-  return (
-    <TelaPainel
-      usuario={sessao.usuario}
-      aoSair={() => {
-        limparSessao()
-        setAviso(null)
-        setSessao(null)
-      }}
-    />
-  )
+  return <TelaPainel usuario={sessao.usuario} aoSair={sair} />
 }

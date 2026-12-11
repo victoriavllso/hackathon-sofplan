@@ -1,5 +1,5 @@
 import type { Municipio, Usuario } from '../api/tipos'
-import { iniciais, nomeExibicao, rotuloPerfil } from '../formatacao/formatos'
+import { iniciais, nomeExibicao } from '../formatacao/formatos'
 import { IconeLogo } from './Logo'
 
 interface Props {
@@ -9,29 +9,35 @@ interface Props {
 }
 
 export function Cabecalho({ usuario, municipio, aoSair }: Props) {
+  const nome = nomeExibicao(usuario.login)
   return (
     <header className="cabecalho">
-      <div className="cabecalho__marca">
-        <IconeLogo tamanho={40} />
-        <div>
-          <p className="cabecalho__titulo">Monitor de Repasses</p>
-          <p className="cabecalho__sub">
-            {municipio
-              ? `${municipio.nome}/${municipio.uf} · SIAFI ${municipio.cod_siafi}`
-              : `SIAFI ${usuario.cod_siafi_ente}`}
-          </p>
+      <div className="cabecalho__interno">
+        <div className="cabecalho__marca">
+          <IconeLogo />
+          <a className="cabecalho__titulo" href="#/">
+            Monitor de Repasses
+          </a>
+          {municipio && (
+            <p className="cabecalho__municipio">
+              <span className="texto-apoio">Município</span>
+              <b>
+                {municipio.nome}/{municipio.uf}
+              </b>
+            </p>
+          )}
         </div>
-      </div>
-      <div className="cabecalho__usuario">
-        <span className="cabecalho__nome">
-          {nomeExibicao(usuario.login)} · {rotuloPerfil(usuario.perfil)}
-        </span>
-        <span className="avatar" aria-hidden="true">
-          {iniciais(usuario.login)}
-        </span>
-        <button type="button" className="botao-link botao-link--claro" onClick={aoSair}>
-          Sair
-        </button>
+        <nav className="cabecalho__usuario" aria-label="Conta">
+          <span className="cabecalho__perfil">
+            <span className="avatar" aria-hidden="true">
+              {iniciais(usuario.login)}
+            </span>
+            {nome}
+          </span>
+          <button type="button" className="botao-link" onClick={aoSair}>
+            Sair
+          </button>
+        </nav>
       </div>
     </header>
   )

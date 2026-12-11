@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ErroApi, perguntar } from '../../api/cliente'
 import type { ConvenioCitado, RespostaChat } from '../../api/tipos'
-import { IconeChat, IconeFechar, IconeSeta } from '../../componentes/Icones'
+import { Gaveta } from '../../componentes/Gaveta'
+import { IconeFechar, IconeMaia } from '../../componentes/Icones'
 import { SeloCor } from '../../componentes/SeloCor'
 import {
-  formatarData,
-  formatarHaDias,
   formatarMoeda,
   formatarPercentual,
-  rotuloGeradoPor,
+  formatarQuantidadeDias,
   textoLegivel,
 } from '../../formatacao/formatos'
 import './assistente.css'
@@ -21,6 +20,7 @@ type ConteudoMensagem =
 type Mensagem = ConteudoMensagem & { id: number }
 
 interface Props {
+  /** Abre o detalhe de um convênio citado (o assistente fecha antes). */
   aoAbrirConvenio: (nr: string) => void
 }
 
@@ -32,64 +32,60 @@ const ROTULO_COR_PADRAO: Record<ConvenioCitado['cor'], string> = {
 }
 
 const SUGESTOES = [
-  'Quais convênios vencem primeiro?',
+  'Quais convênios vencem nos próximos 60 dias?',
   'Quanto dinheiro está sob risco?',
-  'Algum convênio está sem execução há muito tempo?',
+  'Algum convênio está há muito tempo sem liberação?',
 ]
 
 function mensagemDeErro(erro: unknown): string {
   if (erro instanceof ErroApi) {
     if (erro.status === 404 || erro.status === 405) {
-      return 'O chat do assistente ainda não está disponível neste servidor. A nota de ação de cada convênio já funciona no painel de detalhe.'
+      return 'A MaIA ainda não está disponível neste servidor. A nota de ação de cada convênio continua no detalhe.'
     }
     if (erro.status === 422) return 'Escreva uma pergunta entre 3 e 500 caracteres.'
-    return erro.message
+    return `A MaIA não respondeu agora. ${erro.message} Os números do painel continuam valendo.`
   }
-  return 'Não foi possível responder agora. Tente de novo.'
+  return 'A MaIA não respondeu agora. Tente de novo em alguns segundos.'
+}
+
+function venceEm(dias: number | null | undefined): string {
+  if (dias == null) return '—'
+  if (dias > 0) return formatarQuantidadeDias(dias)
+  if (dias === 0) return 'hoje'
+  return 'vencida'
 }
 
 function CartaoConvenio({ convenio, aoAbrir }: { convenio: ConvenioCitado; aoAbrir: () => void }) {
-  const falta = convenio.saldo_a_liberar ?? convenio.valor_sob_risco
+  const falta = convenio.saldo_a_liberar ?? null
   return (
-    <button
-      type="button"
-      className={`cartao-citado cartao-citado--${convenio.cor.toLowerCase()}`}
-      onClick={aoAbrir}
-    >
-      <span className="cartao-citado__topo">
-        <span className="cartao-citado__titulo">{textoLegivel(convenio.objeto)}</span>
+    <button type="button" className="citado" onClick={aoAbrir} aria-haspopup="dialog">
+      <span className="citado__topo">
+        <span>
+          <span className="citado__titulo">{textoLegivel(convenio.objeto)}</span>
+          <span className="citado__meta">
+            Nº {convenio.nr_convenio}
+            {convenio.orgao_superior && ` · ${convenio.orgao_superior}`}
+          </span>
+        </span>
         <SeloCor cor={convenio.cor} rotulo={convenio.cor_rotulo ?? ROTULO_COR_PADRAO[convenio.cor]} />
       </span>
-      <span className="cartao-citado__meta">
-        Nº {convenio.nr_convenio}
-        {convenio.orgao_superior && ` · ${convenio.orgao_superior}`}
-      </span>
-      <span className="cartao-citado__grade">
+      <span className="citado__grade numero">
         <span>
-          <span className="cartao-citado__rotulo">Executado / tempo</span>
+          <span className="citado__rotulo">Liberado / prazo</span>
           <strong>
             {formatarPercentual(convenio.pct_liberado)} / {formatarPercentual(convenio.pct_tempo)}
           </strong>
         </span>
         <span>
-          <span className="cartao-citado__rotulo">Fim da vigência</span>
-          <strong>{formatarData(convenio.fim_vigencia)}</strong>
+          <span className="citado__rotulo">Falta liberar</span>
+          <strong>{formatarMoeda(falta)}</strong>
         </span>
-        {falta != null && (
-          <span>
-            <span className="cartao-citado__rotulo">
-              {convenio.saldo_a_liberar != null ? 'Falta liberar' : 'Valor sob risco'}
-            </span>
-            <strong>{formatarMoeda(falta)}</strong>
-          </span>
-        )}
-        {convenio.dias_sem_liberacao != null && (
-          <span>
-            <span className="cartao-citado__rotulo">Última liberação</span>
-            <strong>{formatarHaDias(convenio.dias_sem_liberacao)}</strong>
-          </span>
-        )}
+        <span>
+          <span className="citado__rotulo">Vence em</span>
+          <strong>{venceEm(convenio.dias_para_vencer)}</strong>
+        </span>
       </span>
+      <span className="citado__abrir">Abrir detalhe</span>
     </button>
   )
 }
@@ -102,29 +98,14 @@ export function Assistente({ aoAbrirConvenio }: Props) {
   const proximoId = useRef(1)
   const fimDaConversa = useRef<HTMLDivElement>(null)
   const entrada = useRef<HTMLInputElement>(null)
-  const botaoAbrir = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    fimDaConversa.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
-  }, [mensagens, enviando])
+    if (aberto) fimDaConversa.current?.scrollIntoView({ block: 'end' })
+  }, [mensagens, enviando, aberto])
 
   useEffect(() => {
-    if (!aberto) return
-    entrada.current?.focus()
-    function teclaEsc(evento: KeyboardEvent) {
-      if (evento.key === 'Escape') {
-        setAberto(false)
-        botaoAbrir.current?.focus()
-      }
-    }
-    document.addEventListener('keydown', teclaEsc)
-    return () => document.removeEventListener('keydown', teclaEsc)
+    if (aberto) entrada.current?.focus()
   }, [aberto])
-
-  function fechar() {
-    setAberto(false)
-    botaoAbrir.current?.focus()
-  }
 
   function adicionar(mensagem: ConteudoMensagem) {
     const id = proximoId.current++
@@ -152,122 +133,116 @@ export function Assistente({ aoAbrirConvenio }: Props) {
     void enviarPergunta(pergunta)
   }
 
-  if (!aberto) {
-    return (
-      <button
-        ref={botaoAbrir}
-        type="button"
-        className="assistente-botao"
-        onClick={() => setAberto(true)}
-        aria-haspopup="dialog"
-      >
-        <IconeChat />
-        Assistente de IA
-      </button>
-    )
-  }
-
   return (
-    <section
-      className="assistente"
-      role="dialog"
-      aria-modal="false"
-      aria-labelledby="titulo-assistente"
-    >
-      <header className="assistente__topo">
-        <IconeChat />
-        <div>
-          <h2 id="titulo-assistente">Assistente de IA</h2>
-          <p>Responde com os dados dos convênios do município</p>
-        </div>
-        <button type="button" className="botao-icone botao-icone--claro" onClick={fechar} aria-label="Fechar assistente">
-          <IconeFechar />
-        </button>
-      </header>
+    <>
+      <button type="button" className="maia-botao" onClick={() => setAberto(true)} aria-haspopup="dialog">
+        <span className="maia-botao__icone">
+          <IconeMaia />
+        </span>
+        Pergunte à MaIA
+      </button>
 
-      <div className="assistente__conversa" aria-live="polite" aria-busy={enviando}>
-        {mensagens.length === 0 && (
-          <div className="assistente__vazio">
-            <p>Pergunte sobre uma obra, um bairro ou um prazo. Exemplos:</p>
-            <ul>
-              {SUGESTOES.map((sugestao) => (
-                <li key={sugestao}>
-                  <button type="button" className="chip" onClick={() => void enviarPergunta(sugestao)}>
+      {aberto && (
+        <Gaveta rotuloId="titulo-maia" aoFechar={() => setAberto(false)} estreita>
+          <header className="gaveta__topo maia__topo">
+            <div>
+              <h2 id="titulo-maia" className="maia__titulo">
+                MaIA
+              </h2>
+              <p className="maia__sub">Responde com os dados dos convênios do município selecionado.</p>
+            </div>
+            <button type="button" className="botao-icone" onClick={() => setAberto(false)} aria-label="Fechar a MaIA">
+              <IconeFechar />
+            </button>
+          </header>
+
+          <div className="gaveta__corpo maia__conversa" aria-live="polite" aria-busy={enviando}>
+            {mensagens.length === 0 && (
+              <p className="maia__vazio">
+                Pergunte sobre uma obra, um bairro ou um prazo. A MaIA responde com os números do sistema e cita os
+                convênios.
+              </p>
+            )}
+            {mensagens.map((mensagem) => {
+              if (mensagem.autor === 'usuario') {
+                return (
+                  <p key={mensagem.id} className="balao balao--usuario">
+                    <span className="visualmente-oculto">Você perguntou: </span>
+                    {mensagem.texto}
+                  </p>
+                )
+              }
+              if (mensagem.autor === 'erro') {
+                return (
+                  <p key={mensagem.id} className="aviso aviso--erro" role="alert">
+                    {mensagem.texto}
+                  </p>
+                )
+              }
+              const { resposta } = mensagem
+              const porIa = resposta.gerado_por.startsWith('llm:')
+              return (
+                <div key={mensagem.id} className="resposta">
+                  <p className="resposta__texto">
+                    <span className="visualmente-oculto">A MaIA respondeu: </span>
+                    {resposta.texto}
+                  </p>
+                  {resposta.convenios.map((convenio) => (
+                    <CartaoConvenio
+                      key={convenio.nr_convenio}
+                      convenio={convenio}
+                      aoAbrir={() => {
+                        setAberto(false)
+                        aoAbrirConvenio(convenio.nr_convenio)
+                      }}
+                    />
+                  ))}
+                  <p className="resposta__fonte">
+                    {resposta.fonte} {porIa ? 'Redigida pela MaIA.' : 'Resposta padrão do sistema (MaIA indisponível).'}
+                  </p>
+                </div>
+              )
+            })}
+            {enviando && <p className="maia__pensando">Consultando os convênios…</p>}
+
+            {!enviando && (
+              <div className="maia__sugestoes">
+                <p className="sobretitulo">{mensagens.length === 0 ? 'Experimente perguntar' : 'Outras perguntas'}</p>
+                {SUGESTOES.map((sugestao) => (
+                  <button
+                    key={sugestao}
+                    type="button"
+                    className="maia__sugestao"
+                    onClick={() => void enviarPergunta(sugestao)}
+                  >
                     {sugestao}
                   </button>
-                </li>
-              ))}
-            </ul>
+                ))}
+              </div>
+            )}
+            <div ref={fimDaConversa} />
           </div>
-        )}
-        {mensagens.map((mensagem) => {
-          if (mensagem.autor === 'usuario') {
-            return (
-              <p key={mensagem.id} className="balao balao--usuario">
-                {mensagem.texto}
-              </p>
-            )
-          }
-          if (mensagem.autor === 'erro') {
-            return (
-              <p key={mensagem.id} className="balao balao--erro" role="alert">
-                {mensagem.texto}
-              </p>
-            )
-          }
-          const { resposta } = mensagem
-          return (
-            <div key={mensagem.id} className="balao balao--assistente">
-              <p className="balao__texto">{resposta.texto}</p>
-              {resposta.convenios.map((convenio) => (
-                <CartaoConvenio
-                  key={convenio.nr_convenio}
-                  convenio={convenio}
-                  aoAbrir={() => aoAbrirConvenio(convenio.nr_convenio)}
-                />
-              ))}
-              <p className="balao__fonte">
-                {resposta.fonte} {rotuloGeradoPor(resposta.gerado_por)}.
-              </p>
-            </div>
-          )
-        })}
-        {enviando && (
-          <p className="balao balao--assistente balao--digitando">
-            <span className="visualmente-oculto">Consultando os convênios…</span>
-            <span aria-hidden="true" className="pontinhos">
-              <span />
-              <span />
-              <span />
-            </span>
-          </p>
-        )}
-        <div ref={fimDaConversa} />
-      </div>
 
-      <form className="assistente__formulario" onSubmit={enviar}>
-        <label className="visualmente-oculto" htmlFor="pergunta-assistente">
-          Pergunta
-        </label>
-        <input
-          ref={entrada}
-          id="pergunta-assistente"
-          className="campo__entrada"
-          placeholder="Pergunte sobre uma obra ou convênio"
-          value={pergunta}
-          onChange={(e) => setPergunta(e.target.value)}
-          maxLength={500}
-          autoComplete="off"
-        />
-        <button
-          type="submit"
-          className="botao botao--primario botao--quadrado"
-          disabled={enviando || !pergunta.trim()}
-          aria-label="Enviar pergunta"
-        >
-          <IconeSeta />
-        </button>
-      </form>
-    </section>
+          <form className="maia__formulario" onSubmit={enviar}>
+            <label className="visualmente-oculto" htmlFor="pergunta-maia">
+              Sua pergunta
+            </label>
+            <input
+              ref={entrada}
+              id="pergunta-maia"
+              className="campo__entrada"
+              placeholder="Pergunte sobre uma obra ou convênio"
+              value={pergunta}
+              onChange={(e) => setPergunta(e.target.value)}
+              maxLength={500}
+              autoComplete="off"
+            />
+            <button type="submit" className="botao botao--primario" disabled={enviando || !pergunta.trim()}>
+              Perguntar
+            </button>
+          </form>
+        </Gaveta>
+      )}
+    </>
   )
 }
