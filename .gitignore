@@ -19,3 +19,5 @@ __pycache__/
 # Node
 node_modules/
 frontend/dist/
+# Vercel
+.vercel
