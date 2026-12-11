@@ -2,12 +2,22 @@ import { useState, type FormEvent } from 'react'
 import { ErroApi, entrar } from '../../api/cliente'
 import type { TokenSaida } from '../../api/tipos'
 import { Aviso } from '../../componentes/Aviso'
-import { IconeEscudo } from '../../componentes/Icones'
-import { IconeLogo } from '../../componentes/Logo'
+import { IconeLogo, LogoSoftplan, MotivoMarca } from '../../componentes/Logo'
 import { DialogoPrivacidade } from '../../componentes/Privacidade'
 import './login.css'
 
 const CHAVE_LEMBRAR = 'monitor.usuario-lembrado'
+
+// Posições do motivo gráfico na faixa escura (decorativo).
+const BLOCOS = [
+  { x: -40, y: 120, l: 420, a: 96 },
+  { x: 380, y: 120, l: 300, a: 96 },
+  { x: 680, y: 120, l: 520, a: 96 },
+  { x: 1200, y: 120, l: 360, a: 96 },
+  { x: 160, y: 216, l: 560, a: 96 },
+  { x: 720, y: 216, l: 260, a: 96 },
+  { x: 980, y: 216, l: 520, a: 96 },
+]
 
 interface Props {
   aoEntrar: (sessao: TokenSaida) => void
@@ -24,11 +34,11 @@ function usuarioLembrado(): string {
 
 function mensagemDeErro(erro: unknown): string {
   if (erro instanceof ErroApi) {
-    if (erro.status === 401) return 'Usuário ou senha inválidos.'
-    if (erro.status === 422) return 'Confira o usuário (letras, números, ponto, hífen) e a senha.'
+    if (erro.status === 401) return 'Usuário ou senha incorretos. Confira os dados e tente de novo, ou peça uma senha nova.'
+    if (erro.status === 422) return 'Confira o usuário (letras, números, ponto ou hífen) e a senha.'
     return erro.message
   }
-  return 'Não foi possível entrar agora. Tente de novo.'
+  return 'Não foi possível entrar agora. Tente de novo em alguns segundos.'
 }
 
 export function TelaLogin({ aoEntrar, mensagemInicial }: Props) {
@@ -63,89 +73,101 @@ export function TelaLogin({ aoEntrar, mensagemInicial }: Props) {
 
   return (
     <div className="login">
-      <section className="login__marca" aria-hidden="false">
-        <div className="login__logo">
-          <IconeLogo tamanho={44} />
-          <span>Monitor de Repasses</span>
-        </div>
-        <div className="login__chamada">
-          <h1>Saiba quais convênios precisam de ação antes do prazo vencer.</h1>
-          <p>Todos os repasses federais do município em uma tela, ordenados pelo valor em risco.</p>
-        </div>
-      </section>
+      <div className="login__faixa">
+        <MotivoMarca blocos={BLOCOS} />
+        <p className="login__marca">
+          <IconeLogo claro />
+          Monitor de Repasses
+        </p>
+      </div>
 
-      <main className="login__formulario-area">
-        <form className="login__formulario" onSubmit={enviar} noValidate>
-          <h2>Entrar</h2>
-          <p className="texto-suave">Acesso para servidores da prefeitura.</p>
+      <main className="login__area">
+        <div className="login__cartao">
+          <h1 className="login__titulo">Saiba quais convênios precisam de ação antes do prazo vencer.</h1>
+          <p className="login__sub">Acesso para servidores municipais que acompanham convênios federais.</p>
 
-          {mensagemInicial && !erro && <Aviso tipo="info">{mensagemInicial}</Aviso>}
-          {erro && <Aviso>{erro}</Aviso>}
+          <form className="login__formulario" onSubmit={enviar} noValidate>
+            {mensagemInicial && !erro && <Aviso tipo="info">{mensagemInicial}</Aviso>}
 
-          <label className="campo">
-            <span className="campo__rotulo">Usuário</span>
-            <input
-              className="campo__entrada"
-              name="usuario"
-              autoComplete="username"
-              placeholder="nome.sobrenome"
-              value={login}
-              onChange={(e) => setLogin(e.target.value)}
-              maxLength={50}
-              required
-              autoFocus={!login}
-            />
-          </label>
+            <div className="campo">
+              <label className="campo__rotulo" htmlFor="login-usuario">
+                Usuário
+              </label>
+              <input
+                id="login-usuario"
+                className="campo__entrada"
+                name="usuario"
+                autoComplete="username"
+                placeholder="nome.sobrenome"
+                value={login}
+                onChange={(e) => setLogin(e.target.value)}
+                maxLength={50}
+                required
+                autoFocus={!login}
+              />
+            </div>
 
-          <label className="campo">
-            <span className="campo__rotulo">Senha</span>
-            <input
-              className="campo__entrada"
-              name="senha"
-              type="password"
-              autoComplete="current-password"
-              placeholder="••••••••"
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              maxLength={128}
-              required
-              autoFocus={Boolean(login)}
-            />
-          </label>
+            <div className="campo">
+              <div className="login__linha-rotulo">
+                <label className="campo__rotulo" htmlFor="login-senha">
+                  Senha
+                </label>
+                <button
+                  type="button"
+                  className="botao-link"
+                  aria-expanded={ajuda}
+                  aria-controls="login-ajuda"
+                  onClick={() => setAjuda((v) => !v)}
+                >
+                  Esqueci a senha
+                </button>
+              </div>
+              <input
+                id="login-senha"
+                className="campo__entrada"
+                name="senha"
+                type="password"
+                autoComplete="current-password"
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+                maxLength={128}
+                required
+                autoFocus={Boolean(login)}
+                aria-invalid={erro ? true : undefined}
+                aria-describedby={erro ? 'login-erro' : undefined}
+              />
+              {erro && (
+                <p id="login-erro" className="campo__erro" role="alert">
+                  {erro}
+                </p>
+              )}
+              <div id="login-ajuda" hidden={!ajuda}>
+                <Aviso tipo="info">Este é um acesso de demonstração. Peça a senha a quem administra o ambiente.</Aviso>
+              </div>
+            </div>
 
-          <div className="login__opcoes">
             <label className="caixa">
               <input type="checkbox" checked={lembrar} onChange={(e) => setLembrar(e.target.checked)} />
-              <span>Lembrar usuário</span>
+              <span>Lembrar meu usuário neste computador</span>
             </label>
-            <button type="button" className="botao-link" onClick={() => setAjuda((v) => !v)}>
-              Esqueci minha senha
-            </button>
-          </div>
-          {ajuda && (
-            <Aviso tipo="info">
-              Este é um acesso de demonstração. Peça a senha a quem administra o ambiente.
-            </Aviso>
-          )}
 
-          <button
-            type="submit"
-            className="botao botao--primario botao--largo"
-            disabled={enviando || !login.trim() || !senha}
-          >
-            {enviando ? 'Entrando…' : 'Entrar'}
-          </button>
+            <button
+              type="submit"
+              className="botao botao--primario botao--largo"
+              disabled={enviando || !login.trim() || !senha}
+            >
+              {enviando ? 'Entrando…' : 'Entrar'}
+            </button>
+          </form>
 
           <p className="login__lgpd">
-            <span className="login__lgpd-icone">
-              <IconeEscudo />
-            </span>
-            <span>Em conformidade com a LGPD. Seus dados de acesso são usados só para autenticação.</span>
+            Seus dados de acesso servem só para entrar no sistema (LGPD).{' '}
             <button type="button" className="botao-link" onClick={() => setPrivacidade(true)}>
               Política de privacidade
             </button>
           </p>
-        </form>
+          <LogoSoftplan />
+        </div>
       </main>
       <DialogoPrivacidade aberto={privacidade} aoFechar={() => setPrivacidade(false)} />
     </div>

@@ -1,183 +1,232 @@
 .detalhe {
-  display: grid;
-  gap: 1rem;
-  border: 1px solid var(--borda);
-  border-radius: 16px;
-  padding: 1.5rem;
-  background: #fff;
-  position: sticky;
-  top: 1rem;
-  max-height: calc(100vh - 2rem);
-  overflow-y: auto;
-}
-
-.detalhe--carregando {
-  min-height: 20rem;
-}
-
-.detalhe__topo {
+  padding: var(--e-5) var(--e-6) var(--e-6);
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  gap: var(--e-6);
+}
+
+.detalhe__identificacao {
+  font-size: var(--tam-13);
+  color: var(--cor-texto-apoio);
 }
 
 .detalhe__titulo {
-  font-size: 1.75rem;
-  font-weight: 800;
+  margin: var(--e-3) 0 var(--e-2);
+  font-weight: var(--peso-leve);
+  font-size: var(--tam-32);
   line-height: 1.15;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
 }
 
-.detalhe__titulo + .texto-suave {
-  margin-top: -0.5rem;
+.detalhe__sub {
+  font-size: var(--tam-13);
+  color: var(--cor-texto-apoio);
 }
 
 .detalhe__motivo {
-  font-weight: 600;
+  margin-top: var(--e-2);
+  font-size: 0.9375rem;
+  line-height: 1.5;
 }
 
+.detalhe__secao-titulo {
+  margin-bottom: var(--e-3);
+}
+
+.detalhe__secao-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--e-4);
+  margin-bottom: var(--e-2);
+}
+
+.detalhe__contagem {
+  font-size: var(--tam-13);
+  color: var(--cor-texto-apoio);
+}
+
+/* ------------------------------------------------------------- números */
 .valores {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.9rem 1rem;
-  margin: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--e-4);
 }
 
 .valor dt {
-  font-size: 0.9rem;
-  color: var(--texto-suave);
+  font-size: var(--tam-12);
+  color: var(--cor-texto-apoio);
 }
 
 .valor dd {
-  margin: 0;
-  font-weight: 700;
-  font-size: 1.05rem;
-  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+  font-weight: var(--peso-forte);
+  font-size: var(--tam-16);
 }
 
 .valor--destaque {
-  color: var(--vermelho);
+  color: var(--estado-critico);
 }
 
 .valor__sub {
   display: block;
-  font-weight: 400;
-  font-size: 0.85rem;
-  color: var(--texto-suave);
+  font-weight: var(--peso-normal);
+  font-size: var(--tam-12);
+  color: var(--cor-texto-apoio);
 }
 
-.progresso__trilho {
-  position: relative;
-  height: 0.6rem;
-  border-radius: 999px;
-  background: #e5e9e7;
-  margin-top: 0.5rem;
-}
-
-.progresso__barra {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--tinta);
-}
-
-.progresso__marca {
-  position: absolute;
-  top: -0.45rem;
-  width: 3px;
-  height: 1.5rem;
-  margin-left: -1.5px;
-  background: var(--vermelho);
-  border-radius: 2px;
+/* ------------------------------------------------------------ progresso */
+.progresso {
+  margin-top: var(--e-5);
 }
 
 .progresso__legenda {
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
-  margin-top: 0.5rem;
-  font-size: 0.9rem;
-  color: var(--texto-suave);
+  gap: var(--e-4);
+  margin-bottom: var(--e-2);
+  font-size: var(--tam-13);
 }
 
+.progresso__trilho {
+  position: relative;
+  height: 12px;
+  background: var(--cor-borda);
+}
+
+.progresso__barra {
+  height: 100%;
+  background: var(--cor-escura);
+}
+
+.progresso__marca {
+  position: absolute;
+  top: -6px;
+  width: 3px;
+  height: 24px;
+  margin-left: -1px;
+  background: var(--cor-texto-apoio);
+}
+
+.progresso__marca--vermelho {
+  background: var(--estado-critico);
+}
+
+.progresso__marca--amarelo {
+  background: var(--estado-atencao);
+}
+
+.progresso__marca--verde {
+  background: var(--estado-noprazo);
+}
+
+/* ------------------------------------------------------------ ressalvas */
 .ressalvas {
-  border-left: 3px solid var(--cinza-selo);
-  padding-left: 0.85rem;
-  font-size: 0.9rem;
-  color: var(--texto-suave);
+  padding: var(--e-3) var(--e-4);
+  border-radius: var(--raio);
+  background: var(--cor-fundo);
+  font-size: var(--tam-13);
 }
 
 .ressalvas__titulo {
-  font-weight: 600;
-  color: var(--texto);
+  font-weight: var(--peso-forte);
 }
 
 .ressalvas ul {
-  margin: 0.25rem 0 0;
-  padding-left: 1.1rem;
+  margin: var(--e-1) 0 0;
+  padding-left: 18px;
 }
 
-.passos,
-.nota,
-.revisao {
-  display: grid;
-  gap: 0.9rem;
-  background: var(--fundo-suave);
-  border-radius: var(--raio);
-  padding: 1.25rem;
-}
-
-.passos__topo {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-}
-
-.passos h3,
-.nota h3,
-.revisao h3 {
-  font-size: 1.25rem;
-  font-weight: 800;
-}
-
-.passos__lista {
-  display: grid;
-  gap: 0.9rem;
-  margin: 0;
+/* --------------------------------------------------------- plano de ação */
+.plano {
+  margin: 0 0 var(--e-2);
   padding: 0;
   list-style: none;
 }
 
-.caixa--feita span {
+.caixa--feita {
+  color: var(--cor-texto-apoio);
   text-decoration: line-through;
-  color: var(--texto-suave);
+}
+
+/* -------------------------------------------------------- nota da MaIA */
+.nota {
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  padding: var(--e-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
+}
+
+.nota__titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+.nota__icone {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--cor-destaque);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .nota__texto {
+  font-size: 0.9375rem;
+  line-height: 1.6;
   white-space: pre-line;
-  background: #fff;
-  border-radius: var(--raio-pequeno);
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--borda);
 }
 
-.revisao .chips {
-  gap: 0.5rem;
+.nota__fonte {
+  font-size: var(--tam-12);
+  line-height: 1.5;
+  color: var(--cor-texto-apoio);
 }
 
-.revisao .chip {
-  padding: 0.35rem 0.9rem;
-  font-size: 0.95rem;
+.nota__acoes {
+  display: flex;
+  gap: var(--e-3);
+  flex-wrap: wrap;
+  margin-top: var(--e-1);
+}
+
+/* ------------------------------------------------------ revisão do gestor */
+.revisao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+  padding-top: var(--e-5);
+  border-top: 1px solid var(--cor-borda);
+}
+
+.revisao__estado {
+  font-size: var(--tam-14);
 }
 
 .revisao__obs {
   display: block;
+  margin-top: var(--e-1);
   font-style: italic;
 }
 
-@media (max-width: 1180px) {
+.revisao .botao {
+  align-self: flex-start;
+}
+
+@media (max-width: 720px) {
   .detalhe {
-    position: static;
-    max-height: none;
+    padding: var(--e-4);
   }
+
+  .valores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.nota__acoes .botao {
+  padding: 0 var(--e-4);
 }

@@ -4,7 +4,7 @@ import {
   formatarData,
   formatarMoedaOuTraco,
   formatarPercentual,
-  formatarPrazo,
+  formatarQuantidadeDias,
   rotuloStatusRevisao,
   textoLegivel,
 } from '../../formatacao/formatos'
@@ -15,20 +15,30 @@ interface Props {
   aoSelecionar: (nr: string) => void
 }
 
+/** "Vence em": dias que a API calculou, só em texto. */
+function venceEm(dias: number | null): string {
+  if (dias == null) return 'Sem dado'
+  if (dias > 0) return formatarQuantidadeDias(dias)
+  if (dias === 0) return 'Hoje'
+  return 'Vencida'
+}
+
 export function TabelaConvenios({ itens, selecionado, aoSelecionar }: Props) {
   return (
     <table className="tabela">
       <caption className="visualmente-oculto">
-        Convênios ordenados por prioridade de risco. Selecione uma linha para ver o detalhe.
+        Convênios ordenados por prioridade de risco. Abra um convênio para ver o detalhe e a nota de ação.
       </caption>
       <thead>
         <tr>
+          <th scope="col" className="tabela__col-convenio">
+            Convênio
+          </th>
           <th scope="col">Estado</th>
-          <th scope="col">Convênio</th>
-          <th scope="col">Fim da vigência</th>
+          <th scope="col">Vence em</th>
           <th scope="col">
-            <abbr title="Percentual liberado pela União / percentual do tempo de vigência decorrido">
-              Executado / tempo
+            <abbr title="Percentual do valor liberado pela União / percentual do prazo de vigência que já passou">
+              Liberado / prazo
             </abbr>
           </th>
           <th scope="col" className="tabela__numero">
@@ -42,13 +52,10 @@ export function TabelaConvenios({ itens, selecionado, aoSelecionar }: Props) {
           return (
             <tr
               key={item.nr_convenio}
-              className={`tabela__linha tabela__linha--${item.cor.toLowerCase()}${ativo ? ' tabela__linha--ativa' : ''}`}
+              className={`tabela__linha${ativo ? ' tabela__linha--ativa' : ''}`}
               onClick={() => aoSelecionar(item.nr_convenio)}
             >
-              <td>
-                <SeloCor cor={item.cor} rotulo={item.cor_rotulo} />
-              </td>
-              <td>
+              <th scope="row">
                 <button
                   type="button"
                   className="tabela__objeto"
@@ -56,27 +63,36 @@ export function TabelaConvenios({ itens, selecionado, aoSelecionar }: Props) {
                     e.stopPropagation()
                     aoSelecionar(item.nr_convenio)
                   }}
-                  aria-current={ativo ? 'true' : undefined}
+                  aria-haspopup="dialog"
                 >
                   {textoLegivel(item.objeto)}
                 </button>
                 <span className="tabela__meta">
                   Nº {item.nr_convenio} · {item.orgao_superior}
-                  {item.revisao_status && (
-                    <span className="etiqueta-revisao">{rotuloStatusRevisao(item.revisao_status)}</span>
-                  )}
                 </span>
-                <span className={`tabela__motivo motivo--${item.cor.toLowerCase()}`}>{item.motivo}</span>
+                {item.revisao_status && (
+                  <span className="etiqueta-revisao">{rotuloStatusRevisao(item.revisao_status)}</span>
+                )}
+              </th>
+              <td data-rotulo="Estado">
+                <SeloCor cor={item.cor} rotulo={item.cor_rotulo} />
+                <span className="tabela__meta tabela__motivo">{item.motivo}</span>
               </td>
-              <td>
-                <span className="tabela__principal">{formatarData(item.fim_vigencia)}</span>
-                <span className="tabela__meta">{formatarPrazo(item.dias_para_vencer)}</span>
+              <td className="numero" data-rotulo="Vence em">
+                {venceEm(item.dias_para_vencer)}
+                <span className="tabela__meta">{formatarData(item.fim_vigencia)}</span>
               </td>
-              <td className="tabela__principal">
+              <td className="numero" data-rotulo="Liberado / prazo">
                 {formatarPercentual(item.pct_liberado)} / {formatarPercentual(item.pct_tempo)}
               </td>
-              <td className="tabela__numero tabela__principal">
-                {formatarMoedaOuTraco(item.valor_sob_risco)}
+              <td className="tabela__numero numero" data-rotulo="Valor sob risco">
+                {formatarMoedaOuTraco(item.valor_sob_risco) !== '—' ? (
+                  <strong>{formatarMoedaOuTraco(item.valor_sob_risco)}</strong>
+                ) : item.cor === 'VERDE' ? (
+                  <span className="texto-apoio">Sem risco</span>
+                ) : (
+                  <span className="texto-apoio">—</span>
+                )}
               </td>
             </tr>
           )
