@@ -1,4 +1,4 @@
-"""Pós-validação da nota gerada pelo LLM.
+"""Pós-validação das respostas do LLM (nota de ação e chat).
 
 A resposta é comparada com a **mensagem de dados** enviada ao LLM, sem o system
 prompt: ele contém palavras como "lei" e "portaria" e números como "3" e "80", que
@@ -51,17 +51,26 @@ def _normas_ok(texto: str, contexto: str) -> bool:
     return all(normalizar_texto(m.group(0)) in contexto_normalizado for m in _NORMA.finditer(texto))
 
 
-def validar_nota(texto: str, contexto: str) -> str | None:
+def _validar(texto: str, contexto: str, *, exige_acoes: bool) -> str | None:
     if not texto or not texto.strip():
         return "resposta_vazia"
     if len(texto) > MAX_CARACTERES:
         return "resposta_longa"
     if _CPF.search(texto):
         return "dado_pessoal"
-    if "Ações:" not in texto:
+    if exige_acoes and "Ações:" not in texto:
         return "formato_invalido"
     if not _normas_ok(texto, contexto):
         return "norma_inventada"
     if not _numeros_ok(texto, contexto):
         return "numero_inventado"
     return None
+
+
+def validar_nota(texto: str, contexto: str) -> str | None:
+    return _validar(texto, contexto, exige_acoes=True)
+
+
+def validar_chat(texto: str, contexto: str) -> str | None:
+    """Mesmas regras da nota, sem exigir o bloco "Ações:"."""
+    return _validar(texto, contexto, exige_acoes=False)

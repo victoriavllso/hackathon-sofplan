@@ -138,10 +138,13 @@ Nenhuma variável derruba a API se faltar: sem banco, as rotas de dados responde
 | `DATA_REFERENCIA` | Data de referência dos cálculos (AAAA-MM-DD). Vazio = data do recorte |
 | `MUNICIPIO_PADRAO_SIAFI` | Município do usuário da demo (8105). É o que filtra |
 | `MUNICIPIO_PADRAO_IBGE` | Informativo (4205407) |
-| `ANTHROPIC_API_KEY` / `LLM_MODELO` | Nota de ação com LLM. Sem a chave, template. Segredo |
+| `ANTHROPIC_API_KEY` / `LLM_MODELO` | Assistente (chat e nota de ação) com LLM. Sem a chave, template. Segredo |
 | `AUTH_SEGREDO` / `AUTH_SENHA_DEMO` | Login mockado da demo (segredo com 32+ caracteres). Sem eles, login e rotas protegidas dão 503. Segredos |
 | `AUTH_EXPIRA_MINUTOS` | Validade do token (padrão 60, máximo 480) |
 | `PORTAL_TRANSPARENCIA_DOWNLOAD_BASE` | Origem do download da extração (a confirmar) |
+| `TRANSFEREGOV_DOWNLOAD_BASE` | CSVs do SICONV, só para o plano B |
+
+Para atualizar um banco criado antes do `handoff-banco.md` (RLS em todas as tabelas, `chat_log`), rode `backend/sql/001_correcoes_handoff.sql`.
 
 ### API
 
@@ -157,6 +160,7 @@ Todas as rotas ficam sob `/api`. Documentação interativa em `/api/docs`. Excet
 | GET | `/api/alertas` | Vermelhos, amarelos e indeterminados |
 | PATCH | `/api/convenios/{nr_convenio}/revisao` | "Revisado pelo gestor" (perfis gestor e admin) |
 | GET | `/api/atualizacoes` | Histórico das cargas de dados |
+| POST | `/api/assistente/perguntar` | Chat (RAG): busca BM25 nos convênios do painel, LLM com pós-validação, ou template. Devolve texto, cards citados e fonte |
 | POST | `/api/assistente/nota/{nr_convenio}` | Nota de ação (LLM com pós-validação, ou template) |
 
 Valores em R$ saem como texto decimal exato (`"805000.00"`). Convênio com dado ausente ou incoerente sai como `INDETERMINADO`, nunca como verde.
@@ -184,7 +188,7 @@ backend/
       convenios/       valor repassado, executado e última movimentação
       risco/           semáforo, valor sob risco e KPIs (funções puras)
       acompanhamento/  revisão do gestor e checklist
-      assistente/      nota de ação com LLM, fallback e log
+      assistente/      chat (RAG com BM25) e nota de ação com LLM, fallback e log
       acesso/          login mock para a demo
   tests/               uma pasta por módulo
 frontend/src/
@@ -209,9 +213,9 @@ Honesto, na ordem do que existe hoje:
 | Extração dos CSVs (leitura, validação, remoção de dado pessoal) | Pronto, com testes. Gravar no Postgres fica para quando o banco for criado |
 | Regra de risco e KPIs | Pronto (funções puras, com testes) |
 | API (`/api`: login mock, indicadores, convênios, alertas, revisão, atualizações) | Pronto, com testes. Leitura do Postgres testada só com conexão falsa: o banco ainda não foi criado |
-| Nota de ação com LLM | Pronto, com testes (LLM falso). O SDK `anthropic` ainda não está nas dependências: até entrar, a nota sai por template |
-| Chat do assistente (`/api/assistente/perguntar`) | A fazer |
-| Tela do gestor (login, painel, detalhe, nota de ação, revisão, chat) | Pronto, ligada à API. O chat espera a rota `/api/assistente/perguntar` e avisa enquanto ela não existe |
+| Nota de ação com LLM | Pronto, com testes (LLM falso). Sem `ANTHROPIC_API_KEY`, a nota sai por template |
+| Chat do assistente (`/api/assistente/perguntar`) | Pronto, com testes (LLM falso). Sem `ANTHROPIC_API_KEY`, a resposta sai por template |
+| Tela do gestor (login, painel, detalhe, nota de ação, revisão, chat) | Pronto, ligada à API |
 
 Método: spec, depois teste vermelho, depois código, depois teste verde. Nenhuma issue fecha sem o teste passando.
 

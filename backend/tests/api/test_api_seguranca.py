@@ -76,6 +76,7 @@ def test_openapi_documenta_todas_as_rotas_sob_api(amb):
         "/api/alertas",
         "/api/atualizacoes",
         "/api/assistente/nota/{nr_convenio}",
+        "/api/assistente/perguntar",
     }
     for caminho, operacoes in esquema["paths"].items():
         for operacao in operacoes.values():

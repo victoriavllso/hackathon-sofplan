@@ -6,7 +6,7 @@ busca.py     tokens(), Indice(docs).buscar(consulta, k)            BM25 puro, se
 contexto.py  formatar_bloco(conv), bloco_municipio(kpis)             formato exato do prompts.md
 prompts.py   SISTEMA_CHAT, SISTEMA_NOTA (texto do prompts.md, versão "p3")
 validacao.py numeros_ok(texto, contexto), normas_ok(texto, contexto)
-llm.py       ClienteLLM = Callable[[sistema, mensagem], str]; cliente_padrao() -> ClienteLLM | None
+llm.py       ClienteLLM (Protocol: .modelo e __call__(sistema, mensagem) -> str); cliente_padrao() -> ClienteLLM | None
 servico.py   responder_chat(...), gerar_nota(...)    recebem o cliente LLM por parâmetro
 rota.py      POST /assistente/perguntar, POST /assistente/nota/{nr_convenio}
 repositorio.py  gravar_chat_log(...), gravar_nota_log(...)   único acesso ao banco do módulo
@@ -16,7 +16,8 @@ Regra do repo: dados de convênio e risco vêm de `convenios.servico` / `risco.s
 ## Origem dos dados (Supabase)
 Tudo vem do Postgres no Supabase, pela `DATABASE_URL` que já está no `.env.example`. O assistente não abre conexão própria para ler convênios: a rota tem uma dependência `obter_dados_painel()` que chama os serviços e devolve:
 ```python
-{"convenios": list[dict],   # campos da seção abaixo, um dict por convênio do painel
+{"ente": dict,              # cod_siafi, nome, uf (system prompt, bloco <municipio> e chat_log)
+ "convenios": list[dict],   # campos da seção abaixo, um dict por convênio do painel
  "kpis": dict,              # linha de v_kpis_ente do ente na data de referência
  "data_recorte": date,      # carga.data_recorte da carga mais recente
  "data_referencia": date}   # DATA_REFERENCIA
@@ -25,10 +26,23 @@ Tudo vem do Postgres no Supabase, pela `DATABASE_URL` que já está no `.env.exa
 
 O único acesso direto do assistente ao banco é gravar o próprio log (`chat_log` e `nota_log`), num `repositorio.py` do módulo `assistente`.
 
+Como ficou na implementação (depois do merge com o backend da `main`):
+- O chat e a nota usam a dependência `convenios.servico.painel_do_usuario`: o `Painel` do município do usuário logado (login mock), com itens `ConvenioAvaliado` já ordenados por risco. Não há leitura de banco própria do assistente além dos logs.
+- Os KPIs do bloco `<municipio>` vêm de `painel.resumo` e `painel.valor_global_total`. Se houver convênios `INDETERMINADO`, a contagem acrescenta "N Dados insuficientes".
+- A pós-validação do chat compara a resposta com os **dados** enviados (sem a pergunta e sem o system prompt): um número escrito na pergunta não legitima a resposta. A pergunta vai ao LLM e ao `chat_log` com CPF mascarado.
+- Dados ausentes dão 503; falha do LLM ou do log nunca derruba a rota. Cada log abre a própria conexão.
+- Os cards são `ConvenioResumoSaida` (o mesmo formato de `/api/convenios`) mais `dias_sem_liberacao`. O valor que falta liberar é `saldo_a_liberar`, pronto.
+
+## Cliente LLM (llm.py)
+- `Anthropic(timeout=10.0, max_retries=0)`: o padrão do SDK repete 2 vezes, inclusive em timeout, e uma chamada passaria de 30 s.
+- `messages.create(model, max_tokens=500, thinking={"type": "disabled"}, output_config={"effort": "low"}, system, messages)`, sem `temperature`.
+- Texto = junção dos blocos `type == "text"`, nunca `content[0].text`. `stop_reason` diferente de `end_turn`, ou resposta sem texto, lança exceção e o serviço usa o template.
+- `cliente_padrao()` checa `ANTHROPIC_API_KEY` antes e devolve `None` sem chave. Sem a checagem, o SDK só falha na chamada, com `TypeError`, que não é `APIError`; por isso o serviço pega `Exception` na fronteira com o LLM.
+
 ## Fluxo do chat
 ```
 pergunta ─► BM25 (ordena) ─► todos os convênios do painel (achados primeiro, depois por risco) + KPIs do ente
-        ─► contexto.py formata ─► Anthropic (haiku, temp 0, 10 s)
+        ─► contexto.py formata ─► Anthropic (haiku, sem thinking, effort low, 10 s, sem novas tentativas)
         ─► validacao.py (números e normas) ─► ok: texto LLM | falha: template
         ─► log ─► {texto, convenios citados, fonte, gerado_por}
 ```
@@ -42,8 +56,9 @@ pergunta ─► BM25 (ordena) ─► todos os convênios do painel (achados prim
 Com os 23 convênios, a mensagem fica em torno de 23 blocos de 8 linhas, cerca de 3 a 4 mil tokens, mais o system prompt. Cabe com folga no Haiku dentro dos 10 s. Efeito colateral: a pós-validação compara com mais números, então um número inventado que coincida com o de outro convênio passa. Os casos C2 e C8 do Workbench cobrem isso.
 
 ## Pós-validação (validacao.py)
-Regex sobre a saída: `R\$\s?[\d.]+,\d{2}`, `\d{1,3}%`, `\d{2}/\d{2}/\d{4}`, `\d+ dias`. Cada ocorrência precisa estar, literalmente, no texto enviado ao LLM (system + mensagem). Normas: `Portaria|Lei|Decreto|artigo|art.` só se aparecerem no contexto.
+Regex sobre a saída, com espaços normalizados (`R$805` vira `R$ 805`): valores em R$, incluindo os abreviados (`R$ 805 mil`); números com separador de milhar (`32.305.000,00`); `N mil`/`N milhões` sem R$; percentuais; datas; `N dia(s)`. Cada ocorrência precisa estar no texto enviado ao LLM (system + mensagem), com fronteira de número: `1 dias` não casa dentro de `11 dias`, nem `2%` dentro de `72%`. Normas: menção com número (`Portaria 424`, `art. 59`, `Lei 14.133`) só passa se a mesma referência estiver no contexto; menção sem número passa se a palavra aparecer no contexto.
 
 ## Template (sem LLM)
-- **Chat:** "Encontrei N convênio(s): • [Nº X] objeto: Cor, liberado P%, vigência até DD/MM/AAAA." Se não achou nada, lista os 3 de maior risco.
+- **Chat:** "Encontrei N convênio(s):" e uma linha "• [Nº X] objeto: Cor, liberado P%, vigência até DD/MM/AAAA." por convênio, com até 3 achados pela busca. Se não achou nada: "Não encontrei convênios com esses termos. Os 3 de maior risco:" e os 3 primeiros por risco. Os cards são os mesmos convênios listados.
+- **Cards com LLM:** os convênios citados como `[Nº X]` que estão no contexto, na ordem em que aparecem. Se o texto não cita nenhum, até 3 achados pela busca.
 - **Nota:** "[Nº X] está Cor: motivo. Falta liberar R$ …; vigência até … (N dias).\nAções:\n- item…"

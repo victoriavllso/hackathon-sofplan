@@ -12,12 +12,14 @@ from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 from typing import Any, Final
 
 from monitor.compartilhado.texto import sanitizar_texto_livre
-from monitor.modulos.convenios.servico import ROTULO_COR, ConvenioAvaliado
+from monitor.modulos.convenios.servico import ROTULO_COR, ConvenioAvaliado, Ente, Painel
 from monitor.modulos.risco.servico import Avaliacao
 
-from .prompts import VERSAO_PROMPT
+from .prompts import SISTEMA_CHAT, VERSAO_PROMPT
 
 MAX_OBJETO_PROMPT: Final = 200
+MAX_PERGUNTA: Final = 500
+LIMITE_CARDS: Final = 3
 SEM_ACAO: Final = "- Sem ação urgente; acompanhar no próximo recorte."
 
 _MOTIVO_CURTO: Final = {
@@ -162,3 +164,86 @@ def entrada_log(
         "limite_prestacao_estimado": texto(a.limite_prestacao_estimado),
         "acoes": list(item.acoes),
     }
+
+
+# ---------------------------------------------------------------------- chat
+def _cabecalho(data_referencia: date, data_recorte: date) -> str:
+    return (
+        f"Data de referência: {formatar_data(data_referencia)}. "
+        f"Recorte do Portal da Transparência: {formatar_data(data_recorte)}."
+    )
+
+
+def sistema_chat(ente: Ente) -> str:
+    return SISTEMA_CHAT.replace("{municipio}", ente.nome).replace("{uf}", ente.uf)
+
+
+def bloco_municipio(painel: Painel, ente: Ente) -> str:
+    r = painel.resumo
+    contagem = f"{r.qtd_vermelho} Crítico, {r.qtd_amarelo} Atenção, {r.qtd_verde} No prazo"
+    if r.qtd_indeterminado:
+        contagem += f", {r.qtd_indeterminado} Dados insuficientes"
+    return (
+        f"{ente.nome}/{ente.uf}: {r.total} convênios no painel ({contagem}).\n"
+        "Valor sob risco (valor global menos liberado, nos Crítico e Atenção): "
+        f"{formatar_real(r.valor_sob_risco)} de {formatar_real(painel.valor_global_total)} "
+        "em convênios no painel."
+    )
+
+
+def dados_chat(painel: Painel, ente: Ente, itens: list[ConvenioAvaliado]) -> str:
+    """Parte da mensagem com os dados, sem a pergunta. É contra ela que a resposta é validada:
+    número ou norma escritos na pergunta não legitimam a resposta."""
+    blocos = "\n\n".join(bloco_convenio(item) for item in itens)
+    return (
+        f"{_cabecalho(painel.data_referencia, painel.data_recorte)}\n"
+        f"<municipio>\n{bloco_municipio(painel, ente)}\n</municipio>\n"
+        f"<convenios>\n{blocos}\n</convenios>"
+    )
+
+
+def limpar_pergunta(pergunta: str) -> str:
+    return sanitizar_texto_livre(pergunta, MAX_PERGUNTA)
+
+
+def mensagem_chat(dados: str, pergunta: str) -> str:
+    return f"{dados}\n\nPergunta do gestor: {pergunta}"
+
+
+def texto_busca(item: ConvenioAvaliado) -> str:
+    """Campos em que a busca BM25 procura."""
+    r, a = item.registro, item.avaliacao
+    partes = (
+        r.nr_convenio,
+        r.objeto,
+        r.orgao_superior,
+        r.orgao_concedente,
+        r.situacao,
+        ROTULO_COR[a.cor],
+        motivo_curto(a),
+    )
+    return " ".join(p for p in partes if p)
+
+
+def _linha_template(item: ConvenioAvaliado) -> str:
+    r, a = item.registro, item.avaliacao
+    objeto = sanitizar_texto_livre(r.objeto, MAX_OBJETO_PROMPT)
+    partes = [ROTULO_COR[a.cor]]
+    if a.pct_liberado is not None:
+        partes.append(f"liberado {_pct(a.pct_liberado, ROUND_DOWN)}")
+    if r.fim_vigencia:
+        partes.append(f"vigência até {formatar_data(r.fim_vigencia)}")
+    return f"• [Nº {r.nr_convenio}] {objeto}: {', '.join(partes)}."
+
+
+def template_chat(
+    achados: list[ConvenioAvaliado], por_risco: list[ConvenioAvaliado]
+) -> tuple[str, list[ConvenioAvaliado]]:
+    """Resposta sem LLM: até 3 achados pela busca, ou os 3 de maior risco."""
+    if achados:
+        cards = achados[:LIMITE_CARDS]
+        cabecalho = f"Encontrei {len(cards)} convênio(s):"
+    else:
+        cards = por_risco[:LIMITE_CARDS]
+        cabecalho = f"Não encontrei convênios com esses termos. Os {len(cards)} de maior risco:"
+    return "\n".join([cabecalho, *(_linha_template(c) for c in cards)]), cards
