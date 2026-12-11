@@ -1,0 +1,123 @@
+.login {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+}
+
+.login__marca {
+  display: flex;
+  flex-direction: column;
+  background: var(--tinta);
+  color: #eef5f1;
+  padding: clamp(2rem, 5vw, 4.5rem);
+}
+
+.login__logo {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.login__chamada {
+  margin-block: auto;
+  max-width: 36rem;
+}
+
+.login__chamada h1 {
+  font-size: clamp(2.5rem, 4.6vw, 4.4rem);
+  line-height: 1.04;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.login__chamada p {
+  margin-top: 1.75rem;
+  font-size: 1.3rem;
+  color: #cfdcd5;
+  max-width: 32rem;
+}
+
+.login__formulario-area {
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+}
+
+.login__formulario {
+  display: grid;
+  gap: 1.35rem;
+  width: min(100%, 28rem);
+}
+
+.login__formulario h2 {
+  font-size: 2.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.login__formulario > .texto-suave {
+  margin-top: -0.75rem;
+  font-size: 1.1rem;
+}
+
+.login__opcoes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.login__lgpd {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.5rem;
+  align-items: start;
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+}
+
+.login__lgpd-icone {
+  color: var(--verde);
+  padding-top: 0.1rem;
+}
+
+.login__lgpd .botao-link {
+  color: var(--texto);
+  text-align: right;
+}
+
+@media (max-width: 860px) {
+  .login {
+    grid-template-columns: 1fr;
+  }
+
+  .login__marca {
+    min-height: auto;
+  }
+
+  .login__chamada {
+    margin-top: 2.5rem;
+  }
+
+  .login__chamada h1 {
+    font-size: 2.2rem;
+  }
+
+  .login__chamada p {
+    font-size: 1.05rem;
+  }
+
+  .login__lgpd {
+    grid-template-columns: auto 1fr;
+  }
+
+  .login__lgpd .botao-link {
+    grid-column: 2;
+    text-align: left;
+  }
+}

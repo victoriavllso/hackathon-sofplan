@@ -33,7 +33,7 @@ Uma tela para o gestor de convênios:
 |---|---|---|
 | ![Login](docs/telas/login.png) | ![Painel](docs/telas/painel.png) | ![Assistente de IA](docs/telas/assistente-ia.png) |
 
-> Os mockups estão em `docs/telas/`. A tela real está em construção (ver [Status](#status)).
+> Os mockups estão em `docs/telas/`. A tela real está em `frontend/` (ver [frontend/README.md](frontend/README.md)).
 
 ## Como funciona
 
@@ -211,7 +211,7 @@ Honesto, na ordem do que existe hoje:
 | API (`/api`: login mock, indicadores, convênios, alertas, revisão, atualizações) | Pronto, com testes. Leitura do Postgres testada só com conexão falsa: o banco ainda não foi criado |
 | Nota de ação com LLM | Pronto, com testes (LLM falso). O SDK `anthropic` ainda não está nas dependências: até entrar, a nota sai por template |
 | Chat do assistente (`/api/assistente/perguntar`) | A fazer |
-| Tela do gestor com dados reais | A fazer |
+| Tela do gestor (login, painel, detalhe, nota de ação, revisão, chat) | Pronto, ligada à API. O chat espera a rota `/api/assistente/perguntar` e avisa enquanto ela não existe |
 
 Método: spec, depois teste vermelho, depois código, depois teste verde. Nenhuma issue fecha sem o teste passando.
 
