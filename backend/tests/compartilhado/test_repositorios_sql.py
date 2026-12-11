@@ -217,7 +217,7 @@ def test_conexao_usa_os_parametros_do_pooler(monkeypatch):
 
     assert chamadas["prepare_threshold"] is None
     assert chamadas["connect_timeout"] == 5
-    assert falsa.executados == [("SET LOCAL statement_timeout = %s", ("5s",))]
+    assert falsa.executados == [("SELECT set_config('statement_timeout', %s, true)", ("5s",))]
 
 
 def test_falha_do_banco_vira_503_sem_vazar_detalhes(monkeypatch, caplog):
