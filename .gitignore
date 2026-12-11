@@ -1,9 +1,12 @@
-﻿.kiro/skills/
+.kiro/skills/
 
 # Segredos
 .env
 .env.*
 !.env.example
+
+# Vercel CLI (vercel link)
+.vercel
 
 # Dados brutos e tratados (CSV semanal do Transferegov), fora do git
 backend/data/raw/
@@ -19,5 +22,4 @@ __pycache__/
 # Node
 node_modules/
 frontend/dist/
-# Vercel
-.vercel
+docs/exploracao/*.csv

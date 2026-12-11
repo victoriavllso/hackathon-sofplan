@@ -24,8 +24,10 @@ from monitor.modulos.acesso.servico import (
 )
 from monitor.modulos.acompanhamento.servico import obter_repositorio_revisao
 from monitor.modulos.assistente.servico import (
+    RegistroChat,
     RegistroNota,
     obter_cliente_llm,
+    obter_gravador_chat,
     obter_gravador_nota,
 )
 from monitor.modulos.convenios.servico import (
@@ -203,10 +205,10 @@ class RepoRevisaoFalso:
 
 @dataclass
 class GravadorFalso:
-    registros: list[RegistroNota] = field(default_factory=list)
+    registros: list[RegistroNota | RegistroChat] = field(default_factory=list)
     falha: Exception | None = None
 
-    def __call__(self, registro_nota: RegistroNota) -> None:
+    def __call__(self, registro_nota: RegistroNota | RegistroChat) -> None:
         if self.falha is not None:
             raise self.falha
         self.registros.append(registro_nota)
@@ -229,6 +231,7 @@ class Ambiente:
     painel: RepoPainelFalso
     revisoes: RepoRevisaoFalso
     gravador: GravadorFalso
+    gravador_chat: GravadorFalso
     limitador: LimitadorTentativas
     llm: list[object]  # [cliente_llm]; troque llm[0] no teste
 
@@ -241,6 +244,7 @@ def montar_ambiente(config: Configuracao | None = None) -> Ambiente:
         painel=RepoPainelFalso(),
         revisoes=RepoRevisaoFalso(),
         gravador=GravadorFalso(),
+        gravador_chat=GravadorFalso(),
         limitador=LimitadorTentativas(),
         llm=[None],
     )
@@ -250,6 +254,7 @@ def montar_ambiente(config: Configuracao | None = None) -> Ambiente:
             obter_repositorio_painel: lambda: ambiente.painel,
             obter_repositorio_revisao: lambda: ambiente.revisoes,
             obter_gravador_nota: lambda: ambiente.gravador,
+            obter_gravador_chat: lambda: ambiente.gravador_chat,
             obter_cliente_llm: lambda: ambiente.llm[0],
             obter_limitador: lambda: ambiente.limitador,
             obter_agora: lambda: AGORA,

@@ -9,6 +9,7 @@ from fastapi import Depends
 from monitor.compartilhado.config import Configuracao, obter_configuracao
 from monitor.modulos.acesso.servico import Usuario, usuario_atual
 
+from .esquemas import ConvenioResumoSaida
 from .modelos import Carga, ConvenioAvaliado, ConvenioRegistro, DadosPainel, Ente, Painel, Revisao
 from .painel import (
     LIMITACAO,
@@ -27,6 +28,7 @@ __all__ = [
     "Carga",
     "ConvenioAvaliado",
     "ConvenioRegistro",
+    "ConvenioResumoSaida",
     "DadosPainel",
     "Ente",
     "FiltroConvenios",

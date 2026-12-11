@@ -1,0 +1,29 @@
+.selo-risco {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.selo-risco--vermelho {
+  background: #c8102e;
+  color: #fff;
+}
+
+.selo-risco--amarelo {
+  background: #e8b400;
+  color: #2b2100;
+}
+
+.selo-risco--verde {
+  background: #12a150;
+  color: #fff;
+}
+
+.selo-risco--indeterminado {
+  background: #6b7280;
+  color: #fff;
+}

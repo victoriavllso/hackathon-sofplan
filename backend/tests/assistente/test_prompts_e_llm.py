@@ -94,3 +94,13 @@ def test_cliente_ignora_blocos_que_nao_sao_texto():
     )
 
     assert criar_cliente_anthropic(_SdkFalso(resposta), "m")("s", "u").texto == "ok"
+
+
+def test_system_prompt_do_chat_e_o_do_prompts_md():
+    from monitor.modulos.assistente.prompts import SISTEMA_CHAT
+
+    texto = PROMPTS.read_text(encoding="utf-8")
+    secao = texto.split("## A. Chat (RAG): system prompt", 1)[1]
+    bloco = re.search(r"```text\n(.*?)```", secao, re.S).group(1)
+
+    assert bloco.strip() == SISTEMA_CHAT.strip()
