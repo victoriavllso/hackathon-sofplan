@@ -145,6 +145,24 @@ CREATE TABLE nota_log (
   latencia_ms   INTEGER,
   criado_em     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- assistente: chat (pergunta livre, não é de um convênio só)
+CREATE TABLE chat_log (
+  id                 BIGSERIAL PRIMARY KEY,
+  cod_siafi_ente     TEXT NOT NULL REFERENCES ente(cod_siafi),
+  data_referencia    DATE NOT NULL,
+  pergunta           TEXT NOT NULL,              -- texto do gestor, até 500 caracteres
+  convenios_contexto TEXT[] NOT NULL,            -- nr_convenio na ordem enviada ao LLM
+  convenios_citados  TEXT[] NOT NULL,            -- os que viraram card
+  saida_texto        TEXT NOT NULL,
+  gerado_por         TEXT NOT NULL,              -- 'llm:<modelo>' | 'template'
+  descartado_motivo  TEXT,                       -- 'numero_inventado' | 'norma_inventada' | 'erro_llm' | 'sem_chave'
+  latencia_ms        INTEGER,
+  criado_em          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Supabase expõe o schema public pela API REST: sem RLS, a chave anon lê o log.
+-- O backend conecta direto no Postgres (DATABASE_URL) e não passa por RLS.
+ALTER TABLE chat_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE nota_log ENABLE ROW LEVEL SECURITY;
 
 -- convenios: métricas prontas para a API (data de referência via parâmetro de sessão)
 -- uso: SET app.data_referencia = '2026-12-11';
