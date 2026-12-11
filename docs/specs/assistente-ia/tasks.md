@@ -1,4 +1,4 @@
-# Tarefas: Assistente de IA (p2)
+# Tarefas: Assistente de IA (p3)
 
 Teste vermelho → código → teste verde. LLM sempre falso nos testes. Fixtures: os 4 convênios de `casos-avaliacao.json` (953035, 597670, 912480, 934512).
 

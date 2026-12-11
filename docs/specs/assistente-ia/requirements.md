@@ -1,6 +1,6 @@
 # Requisitos: Assistente de IA (chat RAG + nota de ação)
 
-Versão p2 (11/12, 13h45), alinhada ao `banco-final.md`: fonte Portal da Transparência (recorte de 04/12/2026), referência 11/12/2026, execução medida pelo **valor liberado pela União**, prestação de contas **estimada**. Prompts: `prompts.md`. Casos de avaliação: `casos-avaliacao.json`.
+Versão p3 (11/12), alinhada ao `banco-final.md`: fonte Portal da Transparência (recorte de 04/12/2026), referência 11/12/2026, execução medida pelo **valor liberado pela União**, prestação de contas **estimada**. Prompts: `prompts.md`. Casos de avaliação: `casos-avaliacao.json`.
 
 O código escolhe os convênios e calcula todos os números. O LLM (Anthropic API) só lê o contexto e redige.
 
