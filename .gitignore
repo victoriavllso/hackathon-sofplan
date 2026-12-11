@@ -19,3 +19,4 @@ __pycache__/
 # Node
 node_modules/
 frontend/dist/
+docs/exploracao/*.csv
