@@ -5,6 +5,9 @@
 .env.*
 !.env.example
 
+# Vercel CLI (vercel link)
+.vercel
+
 # Dados brutos e tratados (CSV semanal do Transferegov), fora do git
 backend/data/raw/
 backend/data/processed/

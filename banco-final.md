@@ -31,15 +31,9 @@ Ajustes em relação à regra antiga: R2 veio antes de R3 (o prazo é o motivo m
 Escopo: `fim_vigencia >= data_referencia` **ou** situação em R1.
 
 ## DDL (Postgres)
-```sql
--- acesso (login mock)
-CREATE TABLE usuario (
-  id            SERIAL PRIMARY KEY,
-  login         TEXT UNIQUE NOT NULL,          -- 'gestor.demo'
-  perfil        TEXT NOT NULL CHECK (perfil IN ('gestor','secretario','admin')),
-  cod_siafi_ente TEXT NOT NULL                 -- município que o usuário enxerga
-);  -- sem nome, CPF ou e-mail: é mock
+Este DDL já inclui as correções do `handoff-banco.md`. Para um banco criado com a versão anterior, rode `backend/sql/001_correcoes_handoff.sql`.
 
+```sql
 -- extracao (rastreabilidade do recorte)
 CREATE TABLE carga (
   id            SERIAL PRIMARY KEY,
@@ -59,6 +53,14 @@ CREATE TABLE ente (
   uf            CHAR(2) NOT NULL,
   populacao     INTEGER
 );
+
+-- acesso (login mock)
+CREATE TABLE usuario (
+  id            SERIAL PRIMARY KEY,
+  login         TEXT UNIQUE NOT NULL,          -- 'gestor.demo'
+  perfil        TEXT NOT NULL CHECK (perfil IN ('gestor','secretario','admin')),
+  cod_siafi_ente TEXT NOT NULL REFERENCES ente(cod_siafi) -- município que o usuário enxerga
+);  -- sem nome, CPF ou e-mail: é mock
 
 -- convenios
 CREATE TABLE convenio (
@@ -86,9 +88,10 @@ CREATE TABLE convenio (
 CREATE INDEX ix_conv_ente_fim  ON convenio (cod_siafi_municipio, fim_vigencia);
 CREATE INDEX ix_conv_cnpj_raiz ON convenio (left(cnpj_convenente, 8));
 CREATE INDEX ix_conv_situacao  ON convenio (situacao);
+CREATE INDEX ix_conv_carga     ON convenio (carga_id);
 
 CREATE TABLE ordem_bancaria (
-  numero_ob     TEXT PRIMARY KEY,
+  numero_ob     TEXT PRIMARY KEY,              -- único nas 868 OBs da carga de 04/12; reconferir se o escopo crescer
   nr_convenio   TEXT NOT NULL REFERENCES convenio(nr_convenio) ON DELETE CASCADE,
   data_emissao  DATE NOT NULL,
   valor         NUMERIC(16,2) NOT NULL
@@ -132,6 +135,11 @@ CREATE TABLE checklist_item (
   concluido_em  TIMESTAMPTZ,
   usuario_id    INTEGER REFERENCES usuario(id)
 );
+CREATE INDEX ix_revisao_conv      ON revisao (nr_convenio);
+CREATE INDEX ix_revisao_usuario   ON revisao (usuario_id);
+CREATE INDEX ix_revisao_avaliacao ON revisao (avaliacao_id);
+CREATE INDEX ix_checklist_conv    ON checklist_item (nr_convenio);
+CREATE INDEX ix_checklist_usuario ON checklist_item (usuario_id);
 
 -- assistente
 CREATE TABLE nota_log (
@@ -145,6 +153,8 @@ CREATE TABLE nota_log (
   latencia_ms   INTEGER,
   criado_em     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE INDEX ix_nota_log_conv      ON nota_log (nr_convenio);
+CREATE INDEX ix_nota_log_avaliacao ON nota_log (avaliacao_id);
 -- assistente: chat (pergunta livre, não é de um convênio só)
 CREATE TABLE chat_log (
   id                 BIGSERIAL PRIMARY KEY,
@@ -159,33 +169,63 @@ CREATE TABLE chat_log (
   latencia_ms        INTEGER,
   criado_em          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
--- Supabase expõe o schema public pela API REST: sem RLS, a chave anon lê o log.
--- O backend conecta direto no Postgres (DATABASE_URL) e não passa por RLS.
-ALTER TABLE chat_log ENABLE ROW LEVEL SECURITY;
-ALTER TABLE nota_log ENABLE ROW LEVEL SECURITY;
+CREATE INDEX ix_chat_log_ente ON chat_log (cod_siafi_ente);
 
--- convenios: métricas prontas para a API (data de referência via parâmetro de sessão)
--- uso: SET app.data_referencia = '2026-12-11';
-CREATE VIEW v_convenio_metricas AS
+-- Supabase expõe o schema public pela API REST: sem RLS, a chave anon lê e grava.
+-- RLS em todas as tabelas, sem política: anon e authenticated não acessam nada.
+-- O backend conecta direto no Postgres (DATABASE_URL) como dono e não passa por RLS.
+ALTER TABLE usuario         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE carga           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ente            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE convenio        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ordem_bancaria  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE avaliacao_risco ENABLE ROW LEVEL SECURITY;
+ALTER TABLE revisao         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE checklist_item  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE nota_log        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_log        ENABLE ROW LEVEL SECURITY;
+
+-- convenios: métricas prontas para a API.
+-- A data de referência vem de app.data_referencia, definida com SET LOCAL na mesma transação
+-- da consulta (SET de sessão não sobrevive ao Transaction pooler, porta 6543).
+-- Sem o parâmetro, vale a data do dia. security_invoker: a view respeita o RLS de quem consulta.
+CREATE VIEW v_convenio_metricas WITH (security_invoker = true) AS
 SELECT c.*,
-       (c.fim_vigencia - current_setting('app.data_referencia')::date)            AS dias_para_vencer,
+       (c.fim_vigencia - ref.data_referencia)                                       AS dias_para_vencer,
        CASE WHEN c.valor_global > 0 THEN c.valor_liberado / c.valor_global ELSE 0 END AS pct_liberado,
-       LEAST(1, GREATEST(0, (current_setting('app.data_referencia')::date - c.inicio_vigencia)::numeric
-             / NULLIF(c.fim_vigencia - c.inicio_vigencia, 0)))                   AS pct_tempo,
-       (current_setting('app.data_referencia')::date - c.data_ultima_liberacao)    AS dias_sem_liberacao
-FROM convenio c;
+       LEAST(1, GREATEST(0, (ref.data_referencia - c.inicio_vigencia)::numeric
+             / NULLIF(c.fim_vigencia - c.inicio_vigencia, 0)))                     AS pct_tempo,
+       (ref.data_referencia - c.data_ultima_liberacao)                              AS dias_sem_liberacao,
+       (c.fim_vigencia + 60)                                                        AS limite_prestacao_estimado,
+       true                                                                         AS limite_prestacao_eh_estimado
+FROM convenio c
+CROSS JOIN (
+  SELECT COALESCE(NULLIF(current_setting('app.data_referencia', true), ''),
+                  current_date::text)::date AS data_referencia
+) ref;
 
--- painel: KPIs do município (última avaliação)
-CREATE VIEW v_kpis_ente AS
+-- painel: KPIs do município, só com a avaliação mais recente de cada convênio na data
+-- (com duas regra_versao na mesma data, sem esse filtro o convênio contaria duas vezes)
+CREATE VIEW v_kpis_ente WITH (security_invoker = true) AS
+WITH ultima AS (
+  SELECT DISTINCT ON (nr_convenio, data_referencia) *
+  FROM avaliacao_risco
+  ORDER BY nr_convenio, data_referencia, calculado_em DESC, id DESC
+)
 SELECT c.cod_siafi_municipio, a.data_referencia,
        SUM(a.valor_sob_risco)                         AS valor_sob_risco,
        COUNT(*) FILTER (WHERE a.cor='VERMELHO')       AS qtd_vermelho,
        COUNT(*) FILTER (WHERE a.cor='AMARELO')        AS qtd_amarelo,
        COUNT(*) FILTER (WHERE a.cor='VERDE')          AS qtd_verde,
        AVG(a.dias_para_vencer) FILTER (WHERE a.cor<>'VERDE' AND a.dias_para_vencer>=0) AS antecedencia_media_dias
-FROM avaliacao_risco a JOIN convenio c USING (nr_convenio)
+FROM ultima a JOIN convenio c USING (nr_convenio)
 GROUP BY 1,2;
+
+-- as views não ficam expostas pela API REST
+REVOKE ALL ON v_convenio_metricas, v_kpis_ente FROM anon, authenticated;
 ```
+
+**Recarga:** por upsert (`INSERT ... ON CONFLICT DO UPDATE`) em `convenio` e `ordem_bancaria`, sem apagar convênios. `ON DELETE CASCADE` nas tabelas filhas apagaria avaliações, revisões, checklist e notas a cada carga.
 Seed: `INSERT INTO ente VALUES ('8105','4205407','82892282','Florianópolis','SC',587486);` (a população vem do Siconfi entes, 2026) e `INSERT INTO usuario (login,perfil,cod_siafi_ente) VALUES ('gestor.demo','gestor','8105');`
 
 ## Mapeamento CSV → banco
@@ -224,7 +264,7 @@ Filtro da extração: `CÓDIGO SIAFI MUNICÍPIO = '8105'` **e** `CÓDIGO CONVENE
 7. **KPIs com número real:** R$ 133,5 mi sob risco em 14 de 23 convênios; o alerta mais urgente vence em 11 dias.
 
 ## Complemento: prazo estimado de prestação de contas
-- Coluna calculada na view `v_convenio_metricas`: `(c.fim_vigencia + 60) AS limite_prestacao_estimado` e `true AS limite_prestacao_eh_estimado`. Na tela aparece com o rótulo "estimado".
+- Coluna calculada na view `v_convenio_metricas` (já no DDL acima): `(c.fim_vigencia + 60) AS limite_prestacao_estimado` e `true AS limite_prestacao_eh_estimado`. Na tela aparece com o rótulo "estimado".
 - Base: 60 dias após o fim da vigência, regra da Portaria Interministerial 424/2016 (art. 59, citado de memória e **não confirmado**). Para instrumentos assinados a partir de set/2023 vale a Portaria Conjunta MGI/MF/CGU 33/2023: nos trechos que li, ela manda o termo fixar o prazo (art. 35, XXX), mas não achei o número de dias. Digam isso na banca.
 - Se a prestação já foi entregue, a SITUAÇÃO mostra: "PRESTAÇÃO DE CONTAS ENVIADA PARA ANÁLISE / EM ANÁLISE / APROVADA..." significa entregue; "AGUARDANDO PRESTAÇÃO DE CONTAS" significa não entregue.
 - Regra nova, R1b (entra logo depois da R1): data_ref > fim_vigencia, situação sem "PRESTAÇÃO" e data_ref ≤ limite estimado → **AMARELO** "prestação de contas vence em N dias (estimado)". Se data_ref > limite → **VERMELHO**.

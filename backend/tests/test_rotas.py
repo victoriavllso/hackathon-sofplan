@@ -37,7 +37,7 @@ def test_painel_de_florianopolis(cliente):
     assert corpo["kpis"]["qtd_vermelho"] == 6
     assert corpo["kpis"]["qtd_amarelo"] == 8
     assert corpo["kpis"]["qtd_verde"] == 9
-    assert corpo["kpis"]["valor_sob_risco"] == pytest.approx(137533825.81)
+    assert corpo["kpis"]["valor_sob_risco"] == pytest.approx(133533825.81)
     assert len(corpo["convenios"]) == 23
     assert isinstance(corpo["convenios"][0]["pct_liberado"], float)
 

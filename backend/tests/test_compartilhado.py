@@ -1,6 +1,7 @@
 from datetime import date
 from pathlib import Path
 
+import psycopg
 import pytest
 
 from monitor.compartilhado.config import ARQUIVO_ENV, Settings
@@ -46,8 +47,17 @@ def test_conexao_define_data_referencia(conn):
 
 
 @pytest.mark.integracao
-def test_data_referencia_sobrevive_a_rollback(conn):
-    conn.rollback()
+def test_data_referencia_sobrevive_a_erro_em_savepoint(conn):
+    with pytest.raises(psycopg.errors.DivisionByZero):
+        with conn.transaction():
+            conn.execute("SELECT 1/0")
     linha = conn.execute("SELECT current_setting('app.data_referencia') AS valor").fetchone()
 
     assert linha["valor"] == "2026-12-11"
+
+
+@pytest.mark.integracao
+def test_commit_avulso_e_bloqueado(conn):
+    # Um commit encerraria a transação e, com ela, o SET LOCAL da data.
+    with pytest.raises(psycopg.ProgrammingError):
+        conn.commit()

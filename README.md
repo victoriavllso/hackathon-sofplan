@@ -130,10 +130,16 @@ cd frontend && npm run lint && npm run build
 
 | Variável | Para quê |
 |---|---|
-| `DATABASE_URL` | Postgres (Supabase ou Neon), com `sslmode=require` |
-| `DATA_REFERENCIA` | Data de referência dos cálculos (AAAA-MM-DD). Vazio = data do recorte |
-| `TRANSFEREGOV_DOWNLOAD_BASE` | Origem dos CSVs semanais |
-| `MUNICIPIO_PADRAO_IBGE` | Município da demo (4205407) |
+| `DATABASE_URL` | Postgres do Supabase pelo Transaction pooler (porta 6543), com `?sslmode=require`. Segredo |
+| `DATA_REFERENCIA` | Data de referência dos cálculos (AAAA-MM-DD): `2026-12-11` |
+| `MUNICIPIO_PADRAO_SIAFI` | Município da demo, código SIAFI usado no filtro: `8105` |
+| `MUNICIPIO_PADRAO_IBGE` | Código IBGE do mesmo município, só informativo: `4205407` |
+| `PORTAL_TRANSPARENCIA_DOWNLOAD_BASE` | Origem do download de Convênios do Portal da Transparência (URL a confirmar) |
+| `TRANSFEREGOV_DOWNLOAD_BASE` | CSVs do SICONV, só para o plano B |
+| `ANTHROPIC_API_KEY` | Chave da Anthropic para o assistente. Segredo |
+| `LLM_MODELO` | Modelo do assistente: `claude-haiku-5-5` |
+
+O backend define a data de referência com `SET LOCAL` em cada transação, porque o Transaction pooler não mantém `SET` de sessão. Para atualizar um banco criado antes do `handoff-banco.md`, rode `backend/sql/001_correcoes_handoff.sql`.
 
 ## Stack
 

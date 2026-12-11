@@ -11,23 +11,28 @@ Conexao = psycopg.Connection[dict]
 
 @contextmanager
 def conectar() -> Iterator[Conexao]:
-    """Abre uma conexão com app.data_referencia definida (usada por v_convenio_metricas)."""
+    """Abre uma conexão com uma transação já aberta e app.data_referencia definida.
+
+    O Transaction pooler do Supabase (porta 6543) pode trocar a conexão do servidor a
+    cada transação, então um SET de sessão se perde. A data vai com SET LOCAL na mesma
+    transação das consultas a v_convenio_metricas. Dentro do bloco, conn.commit() é
+    proibido pelo psycopg; para gravar, use `with conn.transaction():` (vira savepoint).
+    """
     settings = obter_settings()
     with psycopg.connect(
         settings.database_url.get_secret_value(),
         row_factory=dict_row,
-        prepare_threshold=None,  # pooler do Supabase não suporta prepared statements
+        prepare_threshold=None,  # o modo transação do pooler não suporta prepared statements
     ) as conn:
-        conn.execute(
-            "SELECT set_config('app.data_referencia', %s, false)",
-            (settings.data_referencia.isoformat(),),
-        )
-        # Sem o commit, um rollback posterior desfaria o set_config de sessão.
-        conn.commit()
-        yield conn
+        with conn.transaction():
+            conn.execute(
+                "SELECT set_config('app.data_referencia', %s, true)",
+                (settings.data_referencia.isoformat(),),
+            )
+            yield conn
 
 
 def obter_conexao() -> Iterator[Conexao]:
-    """Dependência do FastAPI: uma conexão por requisição."""
+    """Dependência do FastAPI: uma conexão e uma transação por requisição."""
     with conectar() as conn:
         yield conn
