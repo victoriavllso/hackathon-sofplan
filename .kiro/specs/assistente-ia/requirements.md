@@ -26,14 +26,14 @@ O código escolhe os convênios e calcula todos os números. O LLM (Anthropic AP
 2. As ações vêm de `checklist_item` (por regra R1–R5). O LLM só reescreve; não cria.
 
 ## Requisito 4: Prompt e contexto
-1. System prompts exatamente como em `prompts.md` (versão p2). Mudança de prompt = mudar o arquivo e rodar a avaliação de novo.
+1. System prompts exatamente como em `prompts.md` (versão p3). Mudança de prompt = mudar o arquivo e rodar a avaliação de novo.
 2. O código formata R$ (`R$ 1.234.567,89`), percentuais inteiros e datas `dd/mm/aaaa` antes de montar o bloco.
 3. `objeto` sanitizado: corta depois de `_{5,}` e limita a 200 caracteres.
 4. Só entram no prompt os campos listados no bloco do `prompts.md` (lista branca). `cnpj_convenente`, `numero_processo` e afins ficam fora.
-5. Anthropic API: SDK `anthropic`, `ANTHROPIC_API_KEY` e `LLM_MODELO` (padrão `claude-haiku-5-5`) no `.env`, `temperature=0`, `max_tokens=500`, timeout de 10 s.
+5. Anthropic API: SDK `anthropic`, `ANTHROPIC_API_KEY` e `LLM_MODELO` (padrão `claude-haiku-5-5`) no `.env`, `thinking={"type": "disabled"}`, `output_config={"effort": "low"}`, `max_tokens=500`, timeout de 10 s. Sem `temperature` (o SDK atual não aceita).
 
 ## Requisito 5: Salvaguardas
-1. Sem chave, erro ou timeout → template, `gerado_por="template"`.
+1. Sem chave, erro, timeout, recusa do modelo (`stop_reason == "refusal"`) ou resposta cortada (`stop_reason` diferente de `end_turn`) → template, `gerado_por="template"`. O Haiku não tem fallback de modelo no servidor.
 2. **Pós-validação:** todo valor em R$, percentual, data e "N dias" do texto precisa existir no contexto enviado. SE não existir ENTÃO descarta o texto, usa o template e grava `descartado_motivo='numero_inventado'`.
 3. Também descarta (`descartado_motivo='norma_inventada'`) se o texto citar Lei, Portaria, Decreto ou artigo que não esteja no contexto.
 4. Cada chamada da nota grava em `nota_log` (`entrada_json` sem dado pessoal, `saida_texto`, `gerado_por='llm:<modelo>'|'template'`, `descartado_motivo`, `latencia_ms`). Cada pergunta do chat grava uma linha na tabela própria `chat_log` (DDL em `banco-final.md`): `pergunta`, `data_referencia`, `convenios_contexto`, `convenios_citados`, `saida_texto`, `gerado_por`, `descartado_motivo`, `latencia_ms`. A `nota_log` não muda. Falha ao gravar o log não derruba a resposta: o erro vai para o log da aplicação e o endpoint responde normalmente.

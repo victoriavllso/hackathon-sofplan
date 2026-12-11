@@ -19,7 +19,7 @@ Teste vermelho → código → teste verde. LLM sempre falso nos testes. Fixture
   - [ ] 5.5 Log gravado a cada chamada (gravador falso injetado; sem banco)
   - [ ] 5.6 Os 4 convênios da fixture vão todos para a mensagem; o achado pela busca vem primeiro e os demais seguem vermelho → amarelo → verde
   - [ ] 5.7 Gravador de log que lança erro → a resposta sai normalmente
-- [ ] 6. `llm.py`: Anthropic, haiku, temperature 0, max_tokens 500, timeout 10 s; `None` sem chave
+- [ ] 6. `llm.py`: Anthropic, haiku, thinking desligado, effort low, max_tokens 500, timeout 10 s, sem `temperature`; `None` sem chave; `stop_reason` diferente de `end_turn` vira template
 - [ ] 7. `repositorio.py`: `gravar_chat_log` e `gravar_nota_log` no Supabase (DDL do `chat_log` em `banco-final.md`). Sem teste automático com banco; conferir na fumaça
 - [ ] 8. `rota.py` + testes (200, 422, 503) e registro no `main.py`
   - [ ] 8.1 `obter_dados_painel` chama `convenios.servico` e `risco.servico`; nos testes, trocada por `dependency_overrides`
