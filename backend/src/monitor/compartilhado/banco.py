@@ -4,8 +4,9 @@
   não suporta prepared statements automáticas.
 - Uma conexão por chamada: função serverless não mantém pool entre invocações.
 - Timeout de conexão de 5 s e de consulta de 5 s. O timeout de consulta usa
-  `SET LOCAL`, que vale na transação corrente e funciona pelo pooler (parâmetros
-  de inicialização da conexão não funcionam nele).
+  `set_config(..., true)`, o mesmo que `SET LOCAL` (que não aceita parâmetro
+  ligado): vale na transação corrente e funciona pelo pooler (parâmetros de
+  inicialização da conexão não funcionam nele).
 - Falha do banco vira `DadosIndisponiveis` (503). O log guarda só o tipo do erro,
   porque a mensagem do driver pode trazer host, usuário ou trecho de consulta.
 - Todas as consultas são parametrizadas (`%s`). Nenhum valor é interpolado no SQL.
@@ -42,7 +43,8 @@ def conexao(url: SecretStr) -> Iterator[psycopg.Connection[dict[str, Any]]]:
             connect_timeout=TIMEOUT_CONEXAO_S,
             row_factory=dict_row,
         ) as conn:
-            conn.execute("SET LOCAL statement_timeout = %s", (TIMEOUT_CONSULTA,))
+            # `SET` não aceita parâmetro ligado ($1): set_config(..., true) equivale ao SET LOCAL.
+            conn.execute("SELECT set_config('statement_timeout', %s, true)", (TIMEOUT_CONSULTA,))
             yield conn
     except psycopg.Error as erro:
         logger.error("falha no banco (%s)", type(erro).__name__)
