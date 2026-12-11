@@ -45,3 +45,22 @@ def detalhe(conn: Conexao, nr_convenio: str) -> dict | None:
         "avaliacao": repositorio.avaliacao_do_convenio(conn, nr_convenio, data_referencia),
         "checklist": acompanhamento.listar_checklist(conn, nr_convenio),
     }
+
+def painel_para_assistente(conn: Conexao, cod_siafi: str) -> dict | None:
+    """Painel com os campos extras do bloco do assistente: id da avaliação, data da última
+    liberação, prazo estimado de prestação de contas e ações pendentes do checklist."""
+    resultado = painel(conn, cod_siafi)
+    if resultado is None:
+        return None
+    datas = {d["nr_convenio"]: d for d in repositorio.datas_do_ente(conn, cod_siafi)}
+    acoes = acompanhamento.acoes_pendentes_do_ente(conn, cod_siafi)
+    convenios = [
+        {
+            **c,
+            "data_ultima_liberacao": datas.get(c["nr_convenio"], {}).get("data_ultima_liberacao"),
+            "limite_prestacao_estimado": datas.get(c["nr_convenio"], {}).get("limite_prestacao_estimado"),
+            "acoes": acoes.get(c["nr_convenio"], []),
+        }
+        for c in resultado["convenios"]
+    ]
+    return {**resultado, "convenios": convenios}

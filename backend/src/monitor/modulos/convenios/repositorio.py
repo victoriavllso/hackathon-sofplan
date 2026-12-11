@@ -34,7 +34,7 @@ def avaliacoes_do_ente(conn: Conexao, cod_siafi: str, data_referencia: date) -> 
     """Uma avaliação por convênio: a mais recente da data, mesmo com várias regra_versao."""
     return conn.execute(
         "SELECT DISTINCT ON (a.nr_convenio)"
-        " a.nr_convenio, a.cor, a.regra, a.motivo, a.dias_para_vencer,"
+        " a.nr_convenio, a.id AS avaliacao_id, a.cor, a.regra, a.motivo, a.dias_para_vencer,"
         " a.pct_liberado, a.pct_tempo, a.dias_sem_liberacao, a.valor_sob_risco,"
         " c.objeto, c.orgao_superior, c.orgao_concedente, c.situacao,"
         " c.valor_global, c.valor_liberado, c.inicio_vigencia, c.fim_vigencia"
@@ -53,3 +53,11 @@ def avaliacao_do_convenio(conn: Conexao, nr_convenio: str, data_referencia: date
         " ORDER BY calculado_em DESC, id DESC LIMIT 1",
         (nr_convenio, data_referencia),
     ).fetchone()
+
+def datas_do_ente(conn: Conexao, cod_siafi: str) -> list[dict]:
+    """Última liberação e prazo estimado de prestação de contas (v_convenio_metricas)."""
+    return conn.execute(
+        "SELECT nr_convenio, data_ultima_liberacao, limite_prestacao_estimado"
+        " FROM v_convenio_metricas WHERE cod_siafi_municipio = %s",
+        (cod_siafi,),
+    ).fetchall()

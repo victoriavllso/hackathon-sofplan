@@ -3,10 +3,12 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException
 
 from monitor.compartilhado.db import Conexao, obter_conexao
+from monitor.modulos.assistente.rota import router as assistente_router
 from monitor.modulos.convenios import servico as convenios
 from monitor.modulos.entes import servico as entes
 
 app = FastAPI(title="Monitor de Repasses")
+app.include_router(assistente_router)
 
 ConexaoDep = Annotated[Conexao, Depends(obter_conexao)]
 

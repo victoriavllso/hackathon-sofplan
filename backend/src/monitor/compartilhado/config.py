@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     database_url: SecretStr
     data_referencia: date
     municipio_padrao_siafi: str
+    # Assistente de IA. Sem chave, o assistente responde com o template.
+    anthropic_api_key: SecretStr | None = None
+    llm_modelo: str = "claude-haiku-5-5"
 
 
 @lru_cache
