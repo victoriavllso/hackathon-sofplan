@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 ARQUIVO_CASOS = (
-    Path(__file__).resolve().parents[3] / ".kiro" / "specs" / "assistente-ia" / "casos-avaliacao.json"
+    Path(__file__).resolve().parents[3] / "docs" / "specs" / "assistente-ia" / "casos-avaliacao.json"
 )
 
 

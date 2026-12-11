@@ -7,10 +7,13 @@ import anthropic
 from monitor.compartilhado.config import obter_settings
 
 TIMEOUT_S = 10.0
-MAX_TOKENS = 2000  # o raciocínio interno do Haiku 5.5 consome o mesmo limite
-EFFORT = "low"  # recomendado para chat no Haiku 5.5 e no Sonnet 5.5
+MAX_TOKENS = 500
+EFFORT = "low"
+# Sem raciocínio: o modelo só redige o que o sistema já calculou. Ligado, ele consumia os 500
+# tokens e cortava a resposta (spec p3, medido em 11/12: 9 de 24 casos).
+THINKING = {"type": "disabled"}
 # Qualquer outro stop_reason (refusal, max_tokens, model_context_window_exceeded...) é falha.
-STOP_OK = frozenset({"end_turn", "stop_sequence"})
+STOP_OK = frozenset({"end_turn"})
 
 
 class ClienteLLM(Protocol):
@@ -36,13 +39,14 @@ class ClienteAnthropic:
         resposta = self._sdk.messages.create(
             model=self.modelo,
             max_tokens=MAX_TOKENS,
+            thinking=THINKING,
             output_config={"effort": EFFORT},
             system=sistema,
             messages=[{"role": "user", "content": mensagem}],
         )
         if resposta.stop_reason not in STOP_OK:
             raise RespostaDescartada(f"stop_reason={resposta.stop_reason}")
-        # Só blocos de texto: com o raciocínio ligado, o primeiro bloco pode ser "thinking".
+        # Só blocos de texto, nunca content[0]: o primeiro bloco pode não ser texto.
         texto = "".join(b.text for b in resposta.content if b.type == "text").strip()
         if not texto:
             raise RespostaDescartada("resposta sem bloco de texto")

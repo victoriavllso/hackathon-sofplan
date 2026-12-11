@@ -27,7 +27,8 @@ def test_parametros_da_chamada():
     assert cliente("sistema", "mensagem") == "oi"
     assert sdk.kwargs == {
         "model": "claude-haiku-5-5",
-        "max_tokens": 2000,
+        "max_tokens": 500,
+        "thinking": {"type": "disabled"},
         "output_config": {"effort": "low"},
         "system": "sistema",
         "messages": [{"role": "user", "content": "mensagem"}],
@@ -40,7 +41,7 @@ def test_le_so_os_blocos_de_texto():
     assert llm.ClienteAnthropic("c", "m", sdk=sdk)("s", "u") == "parte 1 parte 2"
 
 
-@pytest.mark.parametrize("stop", ["refusal", "max_tokens", "model_context_window_exceeded"])
+@pytest.mark.parametrize("stop", ["refusal", "max_tokens", "stop_sequence", "model_context_window_exceeded"])
 def test_stop_reason_ruim_vira_excecao(stop):
     sdk = SDKFalso([_bloco("text", "meia resposta")], stop_reason=stop)
     with pytest.raises(llm.RespostaDescartada):

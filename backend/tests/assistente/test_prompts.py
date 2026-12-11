@@ -3,7 +3,7 @@ from pathlib import Path
 
 from monitor.modulos.assistente import prompts
 
-PROMPTS_MD = Path(__file__).resolve().parents[3] / ".kiro" / "specs" / "assistente-ia" / "prompts.md"
+PROMPTS_MD = Path(__file__).resolve().parents[3] / "docs" / "specs" / "assistente-ia" / "prompts.md"
 
 
 def _bloco(md: str, titulo: str) -> str:
