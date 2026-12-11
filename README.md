@@ -33,7 +33,7 @@ Uma tela para o gestor de convênios:
 |---|---|---|
 | ![Login](docs/telas/login.png) | ![Painel](docs/telas/painel.png) | ![Assistente de IA](docs/telas/assistente-ia.png) |
 
-> Os mockups estão em `docs/telas/`. A tela real está em construção (ver [Status](#status)).
+> Os mockups estão em `docs/telas/`. A tela real está em `frontend/` (ver [frontend/README.md](frontend/README.md)).
 
 ## Como funciona
 
@@ -215,8 +215,7 @@ Honesto, na ordem do que existe hoje:
 | API (`/api`: login mock, indicadores, convênios, alertas, revisão, atualizações) | Pronto, com testes. Leitura do Postgres testada só com conexão falsa: o banco ainda não foi criado |
 | Nota de ação com LLM | Pronto, com testes (LLM falso). Sem `ANTHROPIC_API_KEY`, a nota sai por template |
 | Chat do assistente (`/api/assistente/perguntar`) | Pronto, com testes (LLM falso). Sem `ANTHROPIC_API_KEY`, a resposta sai por template |
-| Componentes do assistente no front (`PainelAssistente`, `NotaAcao`) | Prontos; falta encaixar nas telas |
-| Tela do gestor com dados reais | A fazer |
+| Tela do gestor (login, painel, detalhe, nota de ação, revisão, chat) | Pronto, ligada à API |
 
 Método: spec, depois teste vermelho, depois código, depois teste verde. Nenhuma issue fecha sem o teste passando.
 
