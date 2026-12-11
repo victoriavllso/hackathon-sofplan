@@ -25,6 +25,6 @@ Teste vermelho → código → teste verde. LLM sempre falso nos testes. Fixture
   - [x] 8.1 `obter_dados_painel` chama `convenios.servico` e `risco.servico`; nos testes, trocada por `dependency_overrides`
   - [x] 8.2 503 quando `obter_dados_painel` não acha avaliação de risco ou o banco falha
 - [ ] 9. Front: painel do assistente (input → texto + cards + fonte) e bloco da nota no detalhe
-  - [x] 9.1 Componentes `PainelAssistente` e `NotaAcao`, cliente `api/assistente.ts` (base `/api`)
-  - [ ] 9.2 Encaixar no painel e no detalhe (as telas ainda não existem) e rodar `npm run lint` e `npm run build`
+  - [x] 9.1 Componentes `PainelAssistente` e `NotaAcao`, cliente `api/assistente.ts` (base `/api`, token Bearer, contrato da `main`); `npm run lint` e `npm run build` passam
+  - [ ] 9.2 Encaixar no painel e no detalhe (as telas e o login ainda não existem)
 - [ ] 10. Rodar a avaliação no Workbench (`docs/validacao/workbench.md`) e registrar o placar

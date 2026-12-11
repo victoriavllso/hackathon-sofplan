@@ -2,6 +2,11 @@ import type { Cor } from '../api/assistente'
 import { ROTULO_COR } from '../formatacao/formatacao'
 import './SeloRisco.css'
 
-export function SeloRisco({ cor }: { cor: Cor }) {
-  return <span className={`selo-risco selo-risco--${cor.toLowerCase()}`}>{ROTULO_COR[cor]}</span>
+/** Usa o rótulo da API (`cor_rotulo`) quando vier; senão, o rótulo padrão da cor. */
+export function SeloRisco({ cor, rotulo }: { cor: Cor; rotulo?: string }) {
+  return (
+    <span className={`selo-risco selo-risco--${cor.toLowerCase()}`}>
+      {rotulo || ROTULO_COR[cor]}
+    </span>
+  )
 }

@@ -1,30 +1,27 @@
-import os
-from pathlib import Path
+"""Isola os testes do ambiente da máquina.
+
+Nenhum teste pode depender de segredo real nem de variável de ambiente do
+desenvolvedor. Os testes também precisam passar sem `ANTHROPIC_API_KEY`.
+"""
 
 import pytest
-from dotenv import dotenv_values
 
-ARQUIVO_ENV = Path(__file__).resolve().parents[1] / ".env"
-
-
-def _database_url_configurada() -> bool:
-    if os.environ.get("DATABASE_URL"):
-        return True
-    return ARQUIVO_ENV.exists() and bool(dotenv_values(ARQUIVO_ENV).get("DATABASE_URL"))
-
-
-def pytest_collection_modifyitems(config, items):
-    if _database_url_configurada():
-        return
-    pular = pytest.mark.skip(reason="DATABASE_URL não configurada")
-    for item in items:
-        if "integracao" in item.keywords:
-            item.add_marker(pular)
+VARIAVEIS = (
+    "AMBIENTE",
+    "DATABASE_URL",
+    "DATA_REFERENCIA",
+    "MUNICIPIO_PADRAO_SIAFI",
+    "MUNICIPIO_PADRAO_IBGE",
+    "ANTHROPIC_API_KEY",
+    "LLM_MODELO",
+    "AUTH_SEGREDO",
+    "AUTH_SENHA_DEMO",
+    "AUTH_EXPIRA_MINUTOS",
+    "PORTAL_TRANSPARENCIA_DOWNLOAD_BASE",
+)
 
 
-@pytest.fixture
-def conn():
-    from monitor.compartilhado.db import conectar
-
-    with conectar() as conexao:
-        yield conexao
+@pytest.fixture(autouse=True)
+def _ambiente_limpo(monkeypatch):
+    for nome in VARIAVEIS:
+        monkeypatch.delenv(nome, raising=False)

@@ -1,68 +1,89 @@
+"""Pós-validação da resposta do LLM: números, normas, formato e dado pessoal."""
+
 import pytest
 
-from monitor.modulos.assistente.validacao import (
-    normas_ok,
-    numeros_fora_do_contexto,
-    numeros_ok,
+from monitor.modulos.assistente.validacao import validar_nota
+
+CONTEXTO = (
+    "Valor global: R$ 2.875.000,00 | Liberado pela União: R$ 2.070.000,00 (72%) | "
+    "Falta liberar: R$ 805.000,00\n"
+    "Vigência: 22/12/2023 a 22/12/2026 (vence em 11 dias) | Tempo decorrido: 99%\n"
+    "Última liberação: 15/05/2026 (há 210 dias)\n"
+    "Risco: Crítico (vence em até 60 dias com menos de 80% liberado)\n"
+    "[Nº 953035]"
+)
+
+VALIDA = (
+    "[Nº 953035] vence em 11 dias, em 22/12/2026, com 72% liberado. "
+    "Falta liberar R$ 805.000,00.\nAções:\n- Pedir prorrogação"
 )
 
 
-@pytest.fixture
-def ctx(casos) -> str:
-    return casos["A09"]["mensagem"]
+def test_resposta_que_so_copia_numeros_passa():
+    assert validar_nota(VALIDA, CONTEXTO) is None
 
 
-def test_valor_copiado_passa(ctx):
-    assert numeros_ok("Faltam R$ 805.000,00 no [Nº 953035].", ctx)
+@pytest.mark.parametrize(
+    "trecho",
+    [
+        "R$ 805 mil",
+        "R$ 32.305.000,00",
+        "R$ 805.000",
+        "R$805.000,00x R$ 1,00",
+        "73%",
+        "12 dias",
+        "23/12/2026",
+        "cerca de 2 milhões",
+        "faltam 805 mil reais",
+        "em 3 parcelas",
+        "R$ 2,8 mi",
+    ],
+)
+def test_numero_que_nao_esta_no_contexto_e_descartado(trecho):
+    assert validar_nota(VALIDA + " " + trecho, CONTEXTO) == "numero_inventado"
 
 
-def test_valor_sem_espaco_depois_do_cifrao_passa(ctx):
-    assert numeros_ok("Faltam R$805.000,00.", ctx)
+@pytest.mark.parametrize("trecho", ["faltam 11 milhões", "cerca de 72 mil", "uns 11 bi"])
+def test_numero_do_contexto_convertido_em_escala_e_descartado(trecho):
+    # "11" e "72" existem no contexto: só a checagem de escala pega a conversão
+    assert validar_nota(VALIDA + " " + trecho, CONTEXTO) == "numero_inventado"
 
 
-def test_valor_abreviado_falha(ctx):
-    assert numeros_fora_do_contexto("Faltam R$ 805 mil.", ctx) == ["R$ 805 mil", "805 mil"]
-    assert not numeros_ok("Faltam 805 mil reais.", ctx)
+def test_espaco_apos_cifrao_nao_muda_o_resultado():
+    assert validar_nota(VALIDA.replace("R$ 805", "R$805"), CONTEXTO) is None
 
 
-def test_soma_inventada_falha(ctx):
-    assert not numeros_ok("Somados, faltam R$ 32.305.000,00.", ctx)
-    assert not numeros_ok("Somados, faltam 32.305.000,00.", ctx)
+@pytest.mark.parametrize(
+    "trecho",
+    [
+        "conforme o art. 59 da Portaria 424",
+        "segundo a Lei 14.133",
+        "o Decreto exige",
+        "pela Instrução Normativa",
+        "como diz o artigo",
+    ],
+)
+def test_norma_fora_do_contexto_e_descartada(trecho):
+    texto = VALIDA.replace("Ações:", trecho.replace("424", "").replace("14.133", "") + "\nAções:")
 
-
-def test_percentual_data_e_dias(ctx):
-    assert numeros_ok("Liberado 72%, vence em 22/12/2026, em 11 dias, há 210 dias.", ctx)
-    assert numeros_ok("Liberado 72 %.", ctx)
-    assert not numeros_ok("Liberado 73%.", ctx)
-    assert not numeros_ok("Vence em 23/12/2026.", ctx)
-    assert not numeros_ok("Vence em 12 dias.", ctx)
-
-
-def test_numero_nao_casa_dentro_de_outro(ctx):
-    assert not numeros_ok("Vence em 1 dias.", ctx)  # só existe "11 dias"
-    assert not numeros_ok("Liberado 2%.", ctx)  # só existe "72%"
-    assert not numeros_ok("Faltam R$ 5.000,00.", ctx)  # só existe "R$ 805.000,00"
-
-
-def test_texto_sem_numero_passa(ctx):
-    assert numeros_ok("Não encontrei isso nos dados do recorte.", ctx)
-
-
-def test_norma_fora_do_contexto_falha(ctx):
-    assert not normas_ok("Pelo art. 59 da Portaria 424, o prazo é de 60 dias.", ctx)
-    assert not normas_ok("Veja a Lei 14.133/2021.", ctx)
+    assert validar_nota(texto, CONTEXTO) == "norma_inventada"
 
 
 def test_norma_presente_no_contexto_passa():
-    contexto = "Ações sugeridas: prestar contas conforme o art. 59 da Portaria 424"
-    assert normas_ok("Siga o art. 59 da Portaria 424.", contexto)
-    assert not normas_ok("Siga o art. 60 da Portaria 424.", contexto)
+    contexto = CONTEXTO + "\nAções sugeridas: seguir a Portaria Conjunta"
+
+    assert validar_nota(VALIDA + " Ver a Portaria Conjunta.", contexto) is None
 
 
-def test_mencao_sem_numero_depende_da_palavra_no_contexto():
-    assert normas_ok("Não cito lei nenhuma.", "sem acrescentar prazo, lei, portaria ou órgão")
-    assert not normas_ok("Há um decreto sobre isso.", "sem acrescentar prazo, lei, portaria")
-
-
-def test_palavras_parecidas_nao_contam_como_norma(ctx):
-    assert normas_ok("O leilão e a arte da obra não estão no recorte.", ctx)
+@pytest.mark.parametrize(
+    ("texto", "motivo"),
+    [
+        ("", "resposta_vazia"),
+        ("   \n ", "resposta_vazia"),
+        ("[Nº 953035] vence em 11 dias.", "formato_invalido"),
+        (VALIDA + " Contato: 123.456.789-09", "dado_pessoal"),
+        (VALIDA + " x" * 1500, "resposta_longa"),
+    ],
+)
+def test_resposta_fora_do_padrao_e_descartada(texto, motivo):
+    assert validar_nota(texto, CONTEXTO) == motivo

@@ -164,6 +164,10 @@ button.card-convenio:hover {
   border-left-color: #12a150;
 }
 
+.card-convenio--indeterminado {
+  border-left-color: #6b7280;
+}
+
 .card-convenio__topo {
   display: flex;
   justify-content: space-between;

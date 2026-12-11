@@ -1,4 +1,4 @@
-import type { ConvenioCard } from '../../api/assistente'
+import type { CardChat } from '../../api/assistente'
 import { SeloRisco } from '../../componentes/SeloRisco'
 import {
   formatarData,
@@ -8,7 +8,7 @@ import {
 } from '../../formatacao/formatacao'
 
 interface Props {
-  convenio: ConvenioCard
+  convenio: CardChat
   onAbrir?: (nrConvenio: string) => void
 }
 
@@ -17,7 +17,7 @@ export function CardConvenio({ convenio: c, onAbrir }: Props) {
     <>
       <div className="card-convenio__topo">
         <strong className="card-convenio__objeto">{c.objeto}</strong>
-        <SeloRisco cor={c.cor} />
+        <SeloRisco cor={c.cor} rotulo={c.cor_rotulo} />
       </div>
       <div className="card-convenio__sub">
         Nº {c.nr_convenio} · {c.orgao_superior}
@@ -35,7 +35,7 @@ export function CardConvenio({ convenio: c, onAbrir }: Props) {
         </div>
         <div>
           <dt>Falta liberar</dt>
-          <dd>{formatarReais(c.falta_liberar)}</dd>
+          <dd>{formatarReais(c.saldo_a_liberar)}</dd>
         </div>
         {c.dias_sem_liberacao !== null && (
           <div>

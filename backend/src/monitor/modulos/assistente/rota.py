@@ -1,107 +1,144 @@
-"""POST /assistente/perguntar e POST /assistente/nota/{nr_convenio}."""
+"""POST /assistente/perguntar (chat) e POST /assistente/nota/{nr_convenio}."""
 
-import logging
+from __future__ import annotations
+
 from typing import Annotated
 
-import psycopg
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, StringConstraints
+from fastapi import APIRouter, Depends, Path, Request
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from monitor.compartilhado.config import obter_settings
-from monitor.compartilhado.db import conectar
-from monitor.modulos.assistente import llm, repositorio, servico
-from monitor.modulos.convenios import servico as convenios
-from monitor.modulos.entes import servico as entes
-from monitor.modulos.extracao import servico as extracao
+from monitor.compartilhado.api import RESPOSTAS_COMUNS, ErroSaida
+from monitor.compartilhado.erros import ErroDeAplicacao
+from monitor.modulos.convenios.servico import (
+    ConvenioAvaliado,
+    ConvenioResumoSaida,
+    Painel,
+    obter_item,
+    painel_do_usuario,
+)
 
-logger = logging.getLogger(__name__)
+from .llm import ClienteLLM
+from .servico import (
+    GravadorChat,
+    GravadorNota,
+    gerar_nota,
+    obter_cliente_llm,
+    obter_gravador_chat,
+    obter_gravador_nota,
+    responder_chat,
+)
 
-router = APIRouter(prefix="/assistente", tags=["assistente"])
-
-DADOS_INDISPONIVEIS = "Dados do recorte indisponíveis"
-
-
-class Pergunta(BaseModel):
-    pergunta: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
-
-
-def obter_cod_siafi_ente() -> str:
-    """Login mock: o gestor da demo enxerga o município padrão."""
-    return obter_settings().municipio_padrao_siafi
-
-
-def carregar_dados(cod_siafi: str) -> dict | None:
-    """Lê tudo pelos serviços dos outros módulos. None se faltar ente, avaliação ou carga."""
-    with conectar() as conn:
-        ente = entes.obter(conn, cod_siafi)
-        painel = convenios.painel_para_assistente(conn, cod_siafi)
-        data_recorte = extracao.data_recorte(conn)
-    if ente is None or painel is None or not painel["convenios"] or data_recorte is None:
-        return None
-    return {
-        "ente": ente,
-        "convenios": painel["convenios"],
-        "kpis": painel["kpis"],
-        "data_recorte": data_recorte,
-        "data_referencia": obter_settings().data_referencia,
-    }
+roteador = APIRouter(prefix="/assistente", tags=["assistente"], responses=RESPOSTAS_COMUNS)
 
 
-def obter_dados_painel(cod_siafi: Annotated[str, Depends(obter_cod_siafi_ente)]) -> dict:
-    try:
-        dados = carregar_dados(cod_siafi)
-    except psycopg.Error:
-        logger.exception("Banco indisponível ao montar o contexto do assistente")
-        raise HTTPException(status_code=503, detail=DADOS_INDISPONIVEIS) from None
-    if dados is None:
-        raise HTTPException(status_code=503, detail=DADOS_INDISPONIVEIS)
-    return dados
+class CorpoNaoPermitido(ErroDeAplicacao):
+    status = 422
+    codigo = "validacao"
+    mensagem = "Esta rota não aceita corpo."
 
 
-def obter_cliente_llm() -> llm.ClienteLLM | None:
-    return llm.cliente_padrao()
+async def exigir_corpo_vazio(request: Request) -> None:
+    if await request.body():
+        raise CorpoNaoPermitido()
 
 
-def _gravar_chat_log(registro: dict) -> None:
-    with conectar() as conn:
-        repositorio.gravar_chat_log(conn, registro)
+class NotaSaida(BaseModel):
+    nr_convenio: str
+    texto: str
+    fonte: str
+    gerado_por: str = Field(description="`llm:<modelo>` ou `template`.")
+    requer_revisao: bool = Field(
+        True, description="A nota é uma sugestão: o gestor revisa antes de agir."
+    )
 
 
-def _gravar_nota_log(registro: dict) -> None:
-    with conectar() as conn:
-        repositorio.gravar_nota_log(conn, registro)
+@roteador.post(
+    "/nota/{nr_convenio}",
+    response_model=NotaSaida,
+    summary="Gera a nota de ação de um convênio",
+    description=(
+        "O LLM só redige a partir de números já calculados. Se ele estiver indisponível, "
+        "demorar mais de 10 s ou devolver número ou norma fora dos dados, a nota sai por "
+        "template. A cor e a regra nunca mudam. Sem corpo."
+    ),
+    responses={404: {"model": ErroSaida, "description": "Convênio fora do painel."}},
+)
+def nota_de_acao(
+    _sem_corpo: Annotated[None, Depends(exigir_corpo_vazio)],
+    nr_convenio: Annotated[str, Path(pattern=r"^[0-9A-Za-z.\-]{1,30}$")],
+    painel: Annotated[Painel, Depends(painel_do_usuario)],
+    cliente: Annotated[ClienteLLM | None, Depends(obter_cliente_llm)],
+    gravar: Annotated[GravadorNota, Depends(obter_gravador_nota)],
+) -> NotaSaida:
+    # Rota síncrona de propósito: a chamada ao LLM bloqueia até 10 s e roda no
+    # threadpool do FastAPI, sem travar o event loop.
+    item = obter_item(painel, nr_convenio)
+    nota = gerar_nota(
+        item,
+        data_referencia=painel.data_referencia,
+        data_recorte=painel.data_recorte,
+        cliente=cliente,
+        gravar=gravar,
+    )
+    return NotaSaida(
+        nr_convenio=nota.nr_convenio,
+        texto=nota.texto,
+        fonte=nota.fonte,
+        gerado_por=nota.gerado_por,
+    )
 
 
-def obter_gravador_chat() -> servico.GravarLog:
-    return _gravar_chat_log
+# ---------------------------------------------------------------------- chat
+class PerguntaEntrada(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    pergunta: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)
+    ] = Field(description="Pergunta do gestor, de 3 a 500 caracteres.")
 
 
-def obter_gravador_nota() -> servico.GravarLog:
-    return _gravar_nota_log
+class CardChatSaida(ConvenioResumoSaida):
+    dias_sem_liberacao: int | None
+
+    @classmethod
+    def do_item(cls, item: ConvenioAvaliado) -> CardChatSaida:
+        resumo = ConvenioResumoSaida.de(item)
+        return cls(**resumo.model_dump(), dias_sem_liberacao=item.avaliacao.dias_sem_liberacao)
 
 
-DadosDep = Annotated[dict, Depends(obter_dados_painel)]
-LLMDep = Annotated[llm.ClienteLLM | None, Depends(obter_cliente_llm)]
+class RespostaChatSaida(BaseModel):
+    texto: str
+    convenios: list[CardChatSaida] = Field(
+        description="Cards dos convênios citados (ou achados pela busca), na ordem do texto."
+    )
+    fonte: str
+    gerado_por: str = Field(description="`llm:<modelo>` ou `template`.")
+    requer_revisao: bool = Field(
+        True, description="A resposta é uma sugestão: o gestor confere antes de agir."
+    )
 
 
-@router.post("/perguntar")
+@roteador.post(
+    "/perguntar",
+    response_model=RespostaChatSaida,
+    summary="Pergunta ao assistente sobre os convênios do painel",
+    description=(
+        "Busca BM25 nos convênios do painel do usuário; todos vão ao LLM, os achados "
+        "primeiro. O LLM só redige a partir dos números já calculados. Se ele estiver "
+        "indisponível, demorar mais de 10 s ou devolver número ou norma fora dos dados, a "
+        "resposta sai por template."
+    ),
+)
 def perguntar(
-    corpo: Pergunta,
-    dados: DadosDep,
-    cliente: LLMDep,
-    gravar_log: Annotated[servico.GravarLog, Depends(obter_gravador_chat)],
-):
-    return servico.responder_chat(corpo.pergunta, dados, cliente, gravar_log)
-
-
-@router.post("/nota/{nr_convenio}")
-def nota(
-    nr_convenio: str,
-    dados: DadosDep,
-    cliente: LLMDep,
-    gravar_log: Annotated[servico.GravarLog, Depends(obter_gravador_nota)],
-):
-    convenio = next((c for c in dados["convenios"] if c["nr_convenio"] == nr_convenio), None)
-    if convenio is None:
-        raise HTTPException(status_code=404, detail="Convênio não encontrado no painel")
-    return servico.gerar_nota(convenio, dados, cliente, gravar_log)
+    corpo: PerguntaEntrada,
+    painel: Annotated[Painel, Depends(painel_do_usuario)],
+    cliente: Annotated[ClienteLLM | None, Depends(obter_cliente_llm)],
+    gravar: Annotated[GravadorChat, Depends(obter_gravador_chat)],
+) -> RespostaChatSaida:
+    resposta = responder_chat(painel, corpo.pergunta, cliente=cliente, gravar=gravar)
+    return RespostaChatSaida(
+        texto=resposta.texto,
+        convenios=[CardChatSaida.do_item(item) for item in resposta.convenios],
+        fonte=resposta.fonte,
+        gerado_por=resposta.gerado_por,
+    )

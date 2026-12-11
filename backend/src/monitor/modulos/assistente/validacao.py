@@ -1,73 +1,76 @@
-"""Pós-validação: todo número e toda norma do texto do LLM precisa estar no contexto enviado."""
+"""Pós-validação das respostas do LLM (nota de ação e chat).
+
+A resposta é comparada com a **mensagem de dados** enviada ao LLM, sem o system
+prompt: ele contém palavras como "lei" e "portaria" e números como "3" e "80", que
+legitimariam uma norma ou um número inventado.
+
+Devolve `None` se a resposta pode ser usada, ou o motivo do descarte.
+"""
+
+from __future__ import annotations
 
 import re
+from typing import Final
 
-_ESPACOS = re.compile(r"\s+")
-_REAIS_COLADO = re.compile(r"R\$\s*")
+from monitor.compartilhado.texto import normalizar_texto
 
-_ESCALA = r"(?:mil|mi|milh(?:ão|ao|ões|oes)|bi|bilh(?:ão|ao|ões|oes))\b"
-_PADROES_NUMERO = [
-    re.compile(rf"R\$ \d[\d.,]*(?: {_ESCALA})?", re.I),  # R$ 805.000,00 | R$ 805 mil
-    re.compile(rf"\b\d[\d.,]* {_ESCALA}", re.I),  # 805 mil, 1,2 milhão
-    re.compile(r"\b\d{1,3}(?:\.\d{3})+(?:,\d+)?"),  # 32.305.000,00 sem R$
-    re.compile(r"\b\d+(?:,\d+)? ?%"),  # 72% | 72,5 %
-    re.compile(r"\b\d{1,2}/\d{1,2}/\d{2,4}\b"),  # 22/12/2026
-    re.compile(r"\b\d+ dias?\b", re.I),  # 11 dias | 1 dia
-]
+MAX_CARACTERES: Final = 2000
 
-# A palavra não pode continuar em letra: "lei" não casa em "leilão" nem em "leis".
-_NORMA = re.compile(
-    r"\b(portaria|lei|decreto|artigo|art\.?)(?![^\W\d_])"
-    r"(?:\s*(?:n[º°o]\.?\s*)?(\d[\d./-]*\d|\d))?",
+_CPF: Final = re.compile(r"(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)|\*{3}\.?\d{3}")
+_DINHEIRO: Final = re.compile(r"R\$\s*\d[\d.]*(?:,\d+)?")
+_PERCENTUAL: Final = re.compile(r"\d+(?:,\d+)?\s*%")
+_DATA: Final = re.compile(r"\d{1,2}/\d{1,2}/\d{2,4}")
+_DIAS: Final = re.compile(r"\d+\s+dias?\b")
+_NUMERO: Final = re.compile(r"\d+(?:[.,]\d+)*")
+_ESCALA: Final = re.compile(r"\d\s*(?:mil|mi|milh[aãoõ]+(?:es)?|bi|bilh[aãoõ]+(?:es)?)\b", re.I)
+_NORMA: Final = re.compile(
+    r"\b(?:lei|portaria|decreto|instru[cç][aã]o normativa|resolu[cç][aã]o|artigo)\b|\bart\.",
     re.I,
 )
-_PCT_SEPARADO = re.compile(r"(\d) %")
 
 
-def _normalizar(texto: str) -> str:
-    texto = _REAIS_COLADO.sub("R$ ", _ESPACOS.sub(" ", texto))
-    return _PCT_SEPARADO.sub(r"\1%", texto)
+def _compacto(texto: str) -> str:
+    return re.sub(r"\s+", "", texto)
 
 
-def _aparece(trecho: str, contexto: str) -> bool:
-    """O trecho existe no contexto sem estar colado a outro número (1 dias em 11 dias)."""
-    padrao = rf"(?<![\d.,]){re.escape(trecho)}(?![\d]|[.,]\d)"
-    return re.search(padrao, contexto, re.I) is not None
+def _mencoes(padrao: re.Pattern[str], texto: str) -> set[str]:
+    return {_compacto(m) for m in padrao.findall(texto)}
 
 
-def numeros_fora_do_contexto(texto: str, contexto: str) -> list[str]:
-    texto, contexto = _normalizar(texto), _normalizar(contexto)
-    faltando = []
-    for padrao in _PADROES_NUMERO:
-        for m in padrao.finditer(texto):
-            trecho = m.group(0).rstrip(".,")
-            if not _aparece(trecho, contexto) and trecho not in faltando:
-                faltando.append(trecho)
-    return faltando
-
-
-def numeros_ok(texto: str, contexto: str) -> bool:
-    return not numeros_fora_do_contexto(texto, contexto)
-
-
-def _chave(palavra: str) -> str:
-    palavra = palavra.lower().rstrip(".")
-    return "art" if palavra in ("art", "artigo") else palavra
-
-
-def _referencias(texto: str) -> set[tuple[str, str | None]]:
-    return {(_chave(m.group(1)), m.group(2)) for m in _NORMA.finditer(_normalizar(texto))}
-
-
-def normas_ok(texto: str, contexto: str) -> bool:
-    """Norma com número só passa se a mesma referência estiver no contexto; sem número,
-    basta a palavra aparecer no contexto."""
-    no_contexto = _referencias(contexto)
-    palavras_no_contexto = {chave for chave, _ in no_contexto}
-    for chave, numero in _referencias(texto):
-        if numero is None:
-            if chave not in palavras_no_contexto:
-                return False
-        elif (chave, numero) not in no_contexto:
+def _numeros_ok(texto: str, contexto: str) -> bool:
+    if _ESCALA.search(texto):
+        return False
+    for padrao in (_DINHEIRO, _PERCENTUAL, _DATA, _DIAS):
+        if not _mencoes(padrao, texto) <= _mencoes(padrao, contexto):
             return False
-    return True
+    return set(_NUMERO.findall(texto)) <= set(_NUMERO.findall(contexto))
+
+
+def _normas_ok(texto: str, contexto: str) -> bool:
+    contexto_normalizado = normalizar_texto(contexto)
+    return all(normalizar_texto(m.group(0)) in contexto_normalizado for m in _NORMA.finditer(texto))
+
+
+def _validar(texto: str, contexto: str, *, exige_acoes: bool) -> str | None:
+    if not texto or not texto.strip():
+        return "resposta_vazia"
+    if len(texto) > MAX_CARACTERES:
+        return "resposta_longa"
+    if _CPF.search(texto):
+        return "dado_pessoal"
+    if exige_acoes and "Ações:" not in texto:
+        return "formato_invalido"
+    if not _normas_ok(texto, contexto):
+        return "norma_inventada"
+    if not _numeros_ok(texto, contexto):
+        return "numero_inventado"
+    return None
+
+
+def validar_nota(texto: str, contexto: str) -> str | None:
+    return _validar(texto, contexto, exige_acoes=True)
+
+
+def validar_chat(texto: str, contexto: str) -> str | None:
+    """Mesmas regras da nota, sem exigir o bloco "Ações:"."""
+    return _validar(texto, contexto, exige_acoes=False)

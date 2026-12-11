@@ -1,11 +1,27 @@
-from collections.abc import Iterable
+"""Interface pública do módulo de risco. Outros módulos importam só daqui."""
 
-ORDEM_COR = {"VERMELHO": 0, "AMARELO": 1, "VERDE": 2}
+from .acoes import acoes_sugeridas
+from .modelos import Avaliacao, ConvenioRisco, Cor, ResumoRisco
+from .regras import (
+    ORDEM_REGRAS,
+    REGRA_VERSAO,
+    avaliacao_indisponivel,
+    classificar,
+    em_escopo,
+)
+from .resumo import ordenar, resumir
 
-
-def ordenar(convenios: Iterable[dict]) -> list[dict]:
-    """Vermelho, amarelo, verde; dentro da cor, o que vence primeiro."""
-    return sorted(
-        convenios,
-        key=lambda c: (ORDEM_COR[c["cor"]], c["dias_para_vencer"], c["nr_convenio"]),
-    )
+__all__ = [
+    "ORDEM_REGRAS",
+    "REGRA_VERSAO",
+    "Avaliacao",
+    "ConvenioRisco",
+    "Cor",
+    "ResumoRisco",
+    "acoes_sugeridas",
+    "avaliacao_indisponivel",
+    "classificar",
+    "em_escopo",
+    "ordenar",
+    "resumir",
+]

@@ -26,13 +26,12 @@ Tudo vem do Postgres no Supabase, pela `DATABASE_URL` que já está no `.env.exa
 
 O único acesso direto do assistente ao banco é gravar o próprio log (`chat_log` e `nota_log`), num `repositorio.py` do módulo `assistente`.
 
-Como ficou na implementação:
-- `rota.carregar_dados` abre uma conexão e chama `entes.servico.obter`, `convenios.servico.painel_para_assistente` e `extracao.servico.data_recorte`. O `painel_para_assistente` é o `painel` com os campos extras do bloco: `avaliacao_id`, `data_ultima_liberacao`, `limite_prestacao_estimado` e `acoes` (itens não concluídos de `checklist_item`, via `acompanhamento.servico`).
-- O município vem de `MUNICIPIO_PADRAO_SIAFI` (login mock), pela dependência `obter_cod_siafi_ente`.
-- `v_kpis_ente` não tem o valor global total: se `kpis` não trouxer `valor_global_total`, o serviço soma o `valor_global` dos convênios.
-- Qualquer `psycopg.Error` na leitura, ou ente, avaliação ou carga ausentes, dá 503 com a mensagem fixa. A nota usa os mesmos dados e dá 404 se o convênio não estiver no painel.
-- Cada log abre a própria conexão depois da resposta montada; se falhar, o serviço só registra o erro.
-- Os cards levam `falta_liberar` pronto, para o front não calcular.
+Como ficou na implementação (depois do merge com o backend da `main`):
+- O chat e a nota usam a dependência `convenios.servico.painel_do_usuario`: o `Painel` do município do usuário logado (login mock), com itens `ConvenioAvaliado` já ordenados por risco. Não há leitura de banco própria do assistente além dos logs.
+- Os KPIs do bloco `<municipio>` vêm de `painel.resumo` e `painel.valor_global_total`. Se houver convênios `INDETERMINADO`, a contagem acrescenta "N Dados insuficientes".
+- A pós-validação do chat compara a resposta com os **dados** enviados (sem a pergunta e sem o system prompt): um número escrito na pergunta não legitima a resposta. A pergunta vai ao LLM e ao `chat_log` com CPF mascarado.
+- Dados ausentes dão 503; falha do LLM ou do log nunca derruba a rota. Cada log abre a própria conexão.
+- Os cards são `ConvenioResumoSaida` (o mesmo formato de `/api/convenios`) mais `dias_sem_liberacao`. O valor que falta liberar é `saldo_a_liberar`, pronto.
 
 ## Cliente LLM (llm.py)
 - `Anthropic(timeout=10.0, max_retries=0)`: o padrão do SDK repete 2 vezes, inclusive em timeout, e uma chamada passaria de 30 s.

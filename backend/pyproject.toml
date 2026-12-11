@@ -16,6 +16,7 @@ dependencies = [
 dev = [
     "pytest>=8.3",
     "httpx>=0.27",
+    "ruff>=0.8",
 ]
 
 [build-system]
@@ -28,6 +29,25 @@ packages = ["src/monitor"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-markers = [
-    "integracao: acessa o banco real (pulado se DATABASE_URL não existir)",
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.format]
+# Os __init__.py do esqueleto têm BOM; o formatador não deve mexer neles.
+exclude = ["src/monitor/modulos/*/__init__.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF", "S"]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # texto em português usa caracteres que o Ruff acha ambíguos
+    "S105", "S106",                # nomes como "senha" e "token" não são segredos embutidos
 ]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S311", "E501", "B017"]
+"src/monitor/modulos/*/__init__.py" = ["E501"]  # docstrings originais do esqueleto
+
+[tool.ruff.lint.isort]
+known-first-party = ["monitor"]
