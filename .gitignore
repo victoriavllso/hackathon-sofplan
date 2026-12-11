@@ -1,0 +1,21 @@
+﻿.kiro/skills/
+
+# Segredos
+.env
+.env.*
+!.env.example
+
+# Dados brutos e tratados (CSV semanal do Transferegov), fora do git
+backend/data/raw/
+backend/data/processed/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Node
+node_modules/
+frontend/dist/
