@@ -95,7 +95,7 @@ export function TelaPainel({ usuario, aoSair }: Props) {
 
   return (
     <div className="pagina">
-      <Cabecalho usuario={usuario} municipio={dadosIndicadores?.municipio ?? null} tela="painel" aoSair={aoSair} />
+      <Cabecalho usuario={usuario} municipio={dadosIndicadores?.municipio ?? null} aoSair={aoSair} />
 
       <FaixaRisco
         indicadores={dadosIndicadores}
