@@ -1,4 +1,4 @@
-# Validação do assistente (prompts p2)
+# Validação do assistente (prompts p3)
 
 1. **Workbench (antes de integrar):** abrir `workbench.md`, rodar os casos (núcleo: A03, A05, A07, A09, A11, B01, B04) e colar as saídas em `respostas.md`. O Claude corrige com 9 checagens:
    - C1: todo número da saída existe na entrada.

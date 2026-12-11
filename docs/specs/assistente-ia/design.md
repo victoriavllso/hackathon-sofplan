@@ -1,10 +1,10 @@
-# Design: Assistente de IA (p2)
+# Design: Assistente de IA (p3)
 
 ## Módulo `backend/src/monitor/modulos/assistente/`
 ```
 busca.py     tokens(), Indice(docs).buscar(consulta, k)            BM25 puro, sem dependência nova
 contexto.py  formatar_bloco(conv), bloco_municipio(kpis)             formato exato do prompts.md
-prompts.py   SISTEMA_CHAT, SISTEMA_NOTA (texto do prompts.md, versão "p2")
+prompts.py   SISTEMA_CHAT, SISTEMA_NOTA (texto do prompts.md, versão "p3")
 validacao.py numeros_ok(texto, contexto), normas_ok(texto, contexto)
 llm.py       ClienteLLM = Callable[[sistema, mensagem], str]; cliente_padrao() -> ClienteLLM | None
 servico.py   responder_chat(...), gerar_nota(...)    recebem o cliente LLM por parâmetro
